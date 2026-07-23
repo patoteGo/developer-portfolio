@@ -37,11 +37,14 @@ test("no Draft content leaks anywhere in the public build", async () => {
   }
 });
 
-test("blog pages ship no client-side JavaScript", async () => {
-  for (const path of [`${DIST}/blog/index.html`, `${DIST}/blog/hello-world/index.html`]) {
-    const html = await readFile(path, "utf8");
-    assert.doesNotMatch(html, /<script\b[^>]*\bsrc=/i);
-  }
+test("published post pages ship no client-side JavaScript", async () => {
+  const html = await readFile(`${DIST}/blog/hello-world/index.html`, "utf8");
+  assert.doesNotMatch(html, /<script\b[^>]*\bsrc=/i);
+});
+
+test("the /blog listing carries the Admin draft-overlay probe", async () => {
+  const html = await readFile(`${DIST}/blog/index.html`, "utf8");
+  assert.match(html, /\/api\/drafts/); // the probe fetch target is present
 });
 
 test("the homepage Writing teaser shows live Published posts, not placeholders", async () => {

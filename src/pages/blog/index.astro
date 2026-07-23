@@ -22,7 +22,7 @@ const tags = [...new Set(posts.flatMap((post) => post.data.tags.map(slugify)))];
       </nav>
     )}
 
-    <ul class="post-list" aria-label="Published posts">
+    <ul class="post-list" aria-label="Published posts" data-post-list>
       {posts.map((post) => (
         <li class="post">
           <a href={`/blog/${post.id}`}>
@@ -42,4 +42,35 @@ const tags = [...new Set(posts.flatMap((post) => post.data.tags.map(slugify)))];
       </nav>
     )}
   </section>
+
+  <!-- Model A overlay: if the visitor is the Admin (valid session cookie),
+       fetch their Drafts and inject read-only cards with Edit links. The fetch
+       401s for anonymous visitors, so it no-ops and they see only Published posts. -->
+  <script is:inline>
+    (async () => {
+      try {
+        const res = await fetch("/api/drafts", { credentials: "same-origin" });
+        if (!res.ok) return;
+        const drafts = await res.json();
+        const list = document.querySelector("[data-post-list]");
+        if (!list) return;
+        for (const post of drafts) {
+          const li = document.createElement("li");
+          li.className = "post draft";
+          const a = document.createElement("a");
+          a.href = `/admin/post/${post.slug}`;
+          const meta = document.createElement("p");
+          meta.className = "post-meta";
+          meta.textContent = `${(post.date || "").slice(0, 10)} · ${post.category} · DRAFT`;
+          const h2 = document.createElement("h2");
+          h2.textContent = post.title;
+          const p = document.createElement("p");
+          p.textContent = post.summary;
+          a.append(meta, h2, p);
+          li.append(a);
+          list.prepend(li);
+        }
+      } catch {}
+    })();
+  </script>
 </Base>
