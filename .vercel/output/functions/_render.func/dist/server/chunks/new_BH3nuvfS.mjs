@@ -2,7 +2,7 @@ import { t as __exportAll } from "./chunk_CsiJmp90.mjs";
 import { A as createComponent, T as renderHead, x as renderTemplate, y as renderComponent } from "./render_Cxk6yF1U.mjs";
 import "./compiler_DtxbkVYq.mjs";
 /* empty css                 */
-import { t as $$PostEditor } from "./PostEditor_D_defJhR.mjs";
+import { t as $$PostEditor } from "./PostEditor_LWgC5WO7.mjs";
 //#region src/pages/admin/post/new.astro
 var new_exports = /* @__PURE__ */ __exportAll({
 	default: () => $$New,

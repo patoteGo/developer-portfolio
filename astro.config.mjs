@@ -1,5 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import vercel from "@astrojs/vercel";
+import preact from "@astrojs/preact";
 import { unified } from "@astrojs/markdown-remark";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -20,6 +21,7 @@ export default defineConfig({
   site: "https://patriciogonzalez.dev",
   output: "static",
   adapter: vercel(),
+  integrations: [preact()],
   markdown: {
     syntaxHighlight: "shiki",
     shikiConfig: { theme: "github-dark" },

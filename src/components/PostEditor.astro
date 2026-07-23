@@ -1,4 +1,6 @@
 ---
+import Editor from "./Editor.jsx";
+
 interface Props {
   slug?: string;
   title?: string;
@@ -55,10 +57,9 @@ const today = date ?? new Date().toISOString().slice(0, 10);
     <label>Summary <input type="text" name="summary" value={summary} /></label>
   </p>
   <p>
-    <label>
-      Body (markdown)
-      <textarea name="body" rows="24" cols="80">{body}</textarea>
-    </label>
+    <label>Body</label>
+    <Editor client:only="preact" body={body} target="body" />
+    <textarea name="body" hidden>{body}</textarea>
   </p>
   <p>
     <button type="submit">Save</button>
@@ -67,3 +68,38 @@ const today = date ?? new Date().toISOString().slice(0, 10);
     )}
   </p>
 </form>
+
+<style>
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    border: 1px solid #d6d2c8;
+    border-bottom: none;
+  }
+  .toolbar button {
+    padding: 0.25rem 0.5rem;
+    background: #fff;
+    border: 1px solid #d6d2c8;
+    cursor: pointer;
+    font: inherit;
+  }
+  .editor-content {
+    border: 1px solid #d6d2c8;
+    padding: 1rem;
+    min-height: 20rem;
+  }
+  .editor-content :global(.ProseMirror) {
+    min-height: 18rem;
+    outline: none;
+  }
+  .editor-content :global(.ProseMirror) :global(table) {
+    border-collapse: collapse;
+  }
+  .editor-content :global(.ProseMirror) :global(td),
+  .editor-content :global(.ProseMirror) :global(th) {
+    border: 1px solid #d6d2c8;
+    padding: 0.25rem 0.5rem;
+  }
+</style>
