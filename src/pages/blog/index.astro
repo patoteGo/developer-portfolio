@@ -1,0 +1,28 @@
+---
+import Base from "../../layouts/Base.astro";
+import { getCollection } from "astro:content";
+
+const posts = (await getCollection("blog"))
+  .filter((post) => post.data.status === "published")
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+---
+
+<Base title="Writing — Patricio Gonzalez" description="Field notes on building products, systems, and better tools.">
+  <section class="section">
+    <div class="section-heading">
+      <p>Writing</p>
+      <p>Field notes on building products, systems, and better tools.</p>
+    </div>
+    <ul class="post-list" aria-label="Published posts">
+      {posts.map((post) => (
+        <li class="post">
+          <a href={`/blog/${post.id}`}>
+            <p class="post-meta">{post.data.date.toLocaleDateString()} · {post.data.category}</p>
+            <h2>{post.data.title}</h2>
+            <p>{post.data.summary}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>

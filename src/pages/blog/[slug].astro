@@ -1,0 +1,43 @@
+---
+import Base from "../../layouts/Base.astro";
+import { getCollection, render } from "astro:content";
+
+export async function getStaticPaths() {
+  // ADR-0001 invariant: only Published Posts get a page. Drafts never land here,
+  // so no draft URL is ever generated.
+  const posts = (await getCollection("blog")).filter(
+    (post) => post.data.status === "published",
+  );
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+
+// Reading time from the raw body — 200 words per minute, at least one minute.
+const words = (post.body ?? "").split(/\s+/).filter(Boolean).length;
+const readingTime = `${Math.max(1, Math.round(words / 200))} min read`;
+---
+
+<Base title={`${post.data.title} — Patricio Gonzalez`} description={post.data.summary}>
+  <article class="section">
+    <a class="text-link" href="/blog">← Writing</a>
+    <p class="post-meta">
+      <time datetime={post.data.date.toISOString()}>{post.data.date.toLocaleDateString()}</time>
+      · {readingTime} · {post.data.category}
+    </p>
+    <h1>{post.data.title}</h1>
+    <p>{post.data.summary}</p>
+    {post.data.tags.length > 0 && (
+      <ul aria-label="Tags" class="capabilities">
+        {post.data.tags.map((tag) => <li>{tag}</li>)}
+      </ul>
+    )}
+    <div class="prose">
+      <Content />
+    </div>
+  </article>
+</Base>
