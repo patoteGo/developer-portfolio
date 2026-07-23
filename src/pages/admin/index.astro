@@ -1,0 +1,34 @@
+---
+import "../../styles/global.css";
+
+// On-demand (gated by middleware). Dashboard shell — posts land here in a later ticket.
+export const prerender = false;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="theme-color" content="#f2efe8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Admin — Patricio Gonzalez</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="site-header">
+        <span class="wordmark">PG<span>.</span> admin</span>
+        <form method="POST" action="/api/logout">
+          <button type="submit" class="nav-contact">Log out</button>
+        </form>
+      </header>
+      <section class="section">
+        <div class="section-heading">
+          <p>Dashboard</p>
+          <p>Manage your Posts.</p>
+        </div>
+        <p>No posts yet.</p>
+      </section>
+    </main>
+  </body>
+</html>
