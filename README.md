@@ -10,7 +10,7 @@ A fast, responsive portfolio for showcasing selected engineering work, publishin
 - About, capabilities, GitHub, LinkedIn, and contact sections
 - Search and social-sharing metadata with a custom Open Graph image
 - Zero-runtime-JavaScript static output
-- Cloudflare Workers-compatible deployment wrapper
+- Vercel deployment (static output)
 
 ## Update the content
 
@@ -39,4 +39,4 @@ npm run build
 
 ## Stack
 
-Astro 7, Tailwind CSS 4, TypeScript 5, Vite 8, and Cloudflare Workers. The production page is pre-rendered HTML and CSS with no client-side JavaScript bundle.
+Astro 7, Tailwind CSS 4, TypeScript 5, Vite 8, deployed to Vercel. The production page is pre-rendered HTML and CSS with no client-side JavaScript bundle.

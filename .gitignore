@@ -16,7 +16,6 @@
 # astro
 /.astro/
 /.vinext/
-/.wrangler/
 
 # misc
 .DS_Store

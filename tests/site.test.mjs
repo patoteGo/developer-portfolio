@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const html = await readFile("dist/client/index.html", "utf8");
+const html = await readFile("dist/index.html", "utf8");
 
 test("builds the complete portfolio as static HTML", () => {
   assert.match(html, /<title>Patricio Gonzalez — Software Engineer<\/title>/);
