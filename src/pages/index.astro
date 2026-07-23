@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import { getPublishedPosts, readingTime } from "../lib/blog";
 
 const canonicalUrl = "https://patriciogonzalez.dev/";
 const socialImageUrl = new URL("/og.png", canonicalUrl).toString();
@@ -35,29 +36,8 @@ const projects = [
   },
 ] as const;
 
-const posts = [
-  {
-    date: "FIELD NOTE 01",
-    title: "Designing AI features people can actually trust",
-    summary:
-      "A practical framework for validation, failure handling, and keeping a human in control.",
-    readingTime: "6 min read",
-  },
-  {
-    date: "FIELD NOTE 02",
-    title: "From operational pain to a product worth shipping",
-    summary:
-      "How I move from a fuzzy workflow problem to a focused interface, data model, and delivery plan.",
-    readingTime: "8 min read",
-  },
-  {
-    date: "FIELD NOTE 03",
-    title: "What good developer tooling gets out of the way",
-    summary:
-      "Notes on feedback loops, safe automation, and tools that make the right action feel obvious.",
-    readingTime: "5 min read",
-  },
-] as const;
+// Latest published field notes — the writing section is now live, not hardcoded.
+const posts = (await getPublishedPosts()).slice(0, 3);
 ---
 
 <!doctype html>
@@ -146,16 +126,16 @@ const posts = [
           <div class="post-list">
             {posts.map((post) => (
               <article class="post">
-                <p class="post-meta">{post.date}</p>
+                <p class="post-meta">{post.data.date.toLocaleDateString()}</p>
                 <div>
-                  <h3>{post.title}</h3>
-                  <p>{post.summary}</p>
+                  <h3><a href={`/blog/${post.id}`}>{post.data.title}</a></h3>
+                  <p>{post.data.summary}</p>
                 </div>
-                <span>{post.readingTime}</span>
+                <span>{readingTime(post.body)}</span>
               </article>
             ))}
           </div>
-          <p class="writing-note">The journal is ready for new posts. Each entry is kept in one small, editable collection so publishing the next idea stays simple.</p>
+          <a class="text-link all-work" href="/blog">Read all writing <span>↗</span></a>
         </div>
 
         <aside class="about-card" id="about">

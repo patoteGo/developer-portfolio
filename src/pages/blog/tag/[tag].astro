@@ -1,0 +1,35 @@
+---
+import Base from "../../../layouts/Base.astro";
+import { getPublishedPosts, slugify } from "../../../lib/blog";
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts();
+  const tags = [...new Set(posts.flatMap((post) => post.data.tags.map(slugify)))];
+  return tags.map((tag) => {
+    const matching = posts.filter((post) => post.data.tags.some((t) => slugify(t) === tag));
+    return { params: { tag }, props: { tag, posts: matching } };
+  });
+}
+
+const { tag, posts } = Astro.props;
+---
+
+<Base title={`${tag} — Writing — Patricio Gonzalez`} description={`Posts tagged ${tag}.`}>
+  <section class="section">
+    <a class="text-link" href="/blog">← Writing</a>
+    <div class="section-heading">
+      <p>Tag</p>
+      <p>{tag}</p>
+    </div>
+    <ul class="post-list" aria-label={`Posts tagged ${tag}`}>
+      {posts.map((post) => (
+        <li class="post">
+          <a href={`/blog/${post.id}`}>
+            <h2>{post.data.title}</h2>
+            <p>{post.data.summary}</p>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Base>

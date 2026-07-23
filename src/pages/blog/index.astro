@@ -1,10 +1,10 @@
 ---
 import Base from "../../layouts/Base.astro";
-import { getCollection } from "astro:content";
+import { getPublishedPosts, slugify } from "../../lib/blog";
 
-const posts = (await getCollection("blog"))
-  .filter((post) => post.data.status === "published")
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+const posts = await getPublishedPosts();
+const categories = [...new Set(posts.map((post) => slugify(post.data.category)))];
+const tags = [...new Set(posts.flatMap((post) => post.data.tags.map(slugify)))];
 ---
 
 <Base title="Writing — Patricio Gonzalez" description="Field notes on building products, systems, and better tools.">
@@ -13,6 +13,15 @@ const posts = (await getCollection("blog"))
       <p>Writing</p>
       <p>Field notes on building products, systems, and better tools.</p>
     </div>
+
+    {categories.length > 0 && (
+      <nav class="capabilities" aria-label="Filter by category">
+        {categories.map((category) => (
+          <a href={`/blog/category/${category}`}>{category}</a>
+        ))}
+      </nav>
+    )}
+
     <ul class="post-list" aria-label="Published posts">
       {posts.map((post) => (
         <li class="post">
@@ -24,5 +33,13 @@ const posts = (await getCollection("blog"))
         </li>
       ))}
     </ul>
+
+    {tags.length > 0 && (
+      <nav class="capabilities" aria-label="Filter by tag">
+        {tags.map((tag) => (
+          <a href={`/blog/tag/${tag}`}>{tag}</a>
+        ))}
+      </nav>
+    )}
   </section>
 </Base>

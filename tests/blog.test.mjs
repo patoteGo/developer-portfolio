@@ -41,3 +41,17 @@ test("blog pages ship no client-side JavaScript", async () => {
     assert.doesNotMatch(html, /<script\b[^>]*\bsrc=/i);
   }
 });
+
+test("the homepage Writing teaser shows live Published posts, not placeholders", async () => {
+  const html = await readFile("dist/index.html", "utf8");
+  assert.match(html, /Hello world/);
+  assert.match(html, /\/blog\/hello-world/);
+  assert.doesNotMatch(html, /FIELD NOTE/);
+});
+
+test("Category and Tag filter pages exist and contain the matching post", async () => {
+  const byCategory = await readFile("dist/blog/category/notes/index.html", "utf8");
+  assert.match(byCategory, /Hello world/);
+  const byTag = await readFile("dist/blog/tag/intro/index.html", "utf8");
+  assert.match(byTag, /Hello world/);
+});
