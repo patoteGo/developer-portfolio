@@ -29,9 +29,12 @@ const published = posts.filter((post) => post.status === "published");
     <main class="shell">
       <header class="site-header">
         <span class="wordmark">PG<span>.</span> admin</span>
-        <form method="POST" action="/api/logout">
-          <button type="submit" class="nav-contact">Log out</button>
-        </form>
+        <nav>
+          <a class="nav-contact" href="/admin/post/new">New post</a>
+          <form method="POST" action="/api/logout" style="display:inline">
+            <button type="submit" class="nav-contact">Log out</button>
+          </form>
+        </nav>
       </header>
 
       <section class="section">
@@ -52,7 +55,7 @@ const published = posts.filter((post) => post.status === "published");
                 {drafts.map((post) => (
                   <li class="post">
                     <p class="post-meta">{post.date.slice(0, 10)} · {post.category}</p>
-                    <h3>{post.title}</h3>
+                    <h3><a href={`/admin/post/${post.slug}`}>{post.title}</a></h3>
                     <p>{post.summary}</p>
                   </li>
                 ))}
@@ -67,7 +70,7 @@ const published = posts.filter((post) => post.status === "published");
                 {published.map((post) => (
                   <li class="post">
                     <p class="post-meta">{post.date.slice(0, 10)} · {post.category}</p>
-                    <h3>{post.title}</h3>
+                    <h3><a href={`/admin/post/${post.slug}`}>{post.title}</a></h3>
                     <p>{post.summary}</p>
                   </li>
                 ))}

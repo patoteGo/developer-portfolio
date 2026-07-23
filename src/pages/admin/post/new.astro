@@ -1,0 +1,27 @@
+---
+import "../../../styles/global.css";
+import PostEditor from "../../../components/PostEditor.astro";
+
+export const prerender = false;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>New post — Admin — Patricio Gonzalez</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="site-header">
+        <a class="text-link" href="/admin">← Dashboard</a>
+      </header>
+      <section class="section">
+        <div class="section-heading"><p>New post</p><p>Write in markdown.</p></div>
+        <PostEditor />
+      </section>
+    </main>
+  </body>
+</html>

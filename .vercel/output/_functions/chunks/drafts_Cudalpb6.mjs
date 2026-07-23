@@ -1,5 +1,5 @@
 import { t as __exportAll } from "./chunk_CsiJmp90.mjs";
-import { n as readDrafts, t as GitHubTransport } from "./github_DOhtjFnH.mjs";
+import { r as readDrafts, t as GitHubTransport } from "./github_B8JymuKO.mjs";
 //#region src/pages/api/drafts.ts
 var drafts_exports = /* @__PURE__ */ __exportAll({
 	GET: () => GET,

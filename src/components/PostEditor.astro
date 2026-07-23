@@ -1,0 +1,69 @@
+---
+interface Props {
+  slug?: string;
+  title?: string;
+  status?: "published" | "draft";
+  date?: string;
+  summary?: string;
+  category?: string;
+  tags?: string;
+  body?: string;
+  existingSlug?: string;
+}
+
+const {
+  slug = "",
+  title = "",
+  status = "draft",
+  date,
+  summary = "",
+  category = "",
+  tags = "",
+  body = "",
+  existingSlug = "",
+} = Astro.props;
+
+const today = date ?? new Date().toISOString().slice(0, 10);
+---
+
+<form method="POST" action="/api/save">
+  {existingSlug && <input type="hidden" name="existingSlug" value={existingSlug} />}
+  {slug && <input type="hidden" name="slug" value={slug} />}
+
+  <p>
+    <label>Title <input type="text" name="title" value={title} required /></label>
+  </p>
+  <p>
+    <label>
+      Date <input type="date" name="date" value={today} />
+    </label>
+    <label>
+      Status
+      <select name="status">
+        <option value="draft" selected={status === "draft"}>Draft</option>
+        <option value="published" selected={status === "published"}>Published</option>
+      </select>
+    </label>
+  </p>
+  <p>
+    <label>Category <input type="text" name="category" value={category} required /></label>
+  </p>
+  <p>
+    <label>Tags (comma-separated) <input type="text" name="tags" value={tags} /></label>
+  </p>
+  <p>
+    <label>Summary <input type="text" name="summary" value={summary} /></label>
+  </p>
+  <p>
+    <label>
+      Body (markdown)
+      <textarea name="body" rows="24" cols="80">{body}</textarea>
+    </label>
+  </p>
+  <p>
+    <button type="submit">Save</button>
+    {existingSlug && (
+      <button type="submit" name="action" value="delete" formnovalidate>Delete</button>
+    )}
+  </p>
+</form>

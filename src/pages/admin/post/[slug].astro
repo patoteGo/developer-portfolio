@@ -1,0 +1,69 @@
+---
+import matter from "gray-matter";
+import "../../../styles/global.css";
+import { GitHubTransport } from "../../../lib/github";
+import PostEditor from "../../../components/PostEditor.astro";
+
+// On-demand (gated by middleware). Loads the Post from git and prefills the editor.
+export const prerender = false;
+
+const slug = Astro.params.slug!;
+let title = "";
+let status: "published" | "draft" = "draft";
+let date = "";
+let summary = "";
+let category = "";
+let tags = "";
+let body = "";
+let loadError = "";
+
+try {
+  const raw = await new GitHubTransport().readFile(slug);
+  const { data, content } = matter(raw);
+  title = String(data.title ?? "");
+  status = data.status === "published" ? "published" : "draft";
+  const d = data.date instanceof Date ? data.date : new Date(String(data.date ?? Date.now()));
+  date = d.toISOString().slice(0, 10);
+  summary = String(data.summary ?? "");
+  category = String(data.category ?? "");
+  tags = Array.isArray(data.tags) ? data.tags.join(", ") : "";
+  body = content.trim();
+} catch (err) {
+  loadError = err instanceof Error ? err.message : String(err);
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Edit {slug} — Admin — Patricio Gonzalez</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="site-header">
+        <a class="text-link" href="/admin">← Dashboard</a>
+      </header>
+      <section class="section">
+        <div class="section-heading"><p>Edit post</p><p>{slug}</p></div>
+        {loadError ? (
+          <p role="alert">Could not load post: {loadError}</p>
+        ) : (
+          <PostEditor
+            existingSlug={slug}
+            slug={slug}
+            title={title}
+            status={status}
+            date={date}
+            summary={summary}
+            category={category}
+            tags={tags}
+            body={body}
+          />
+        )}
+      </section>
+    </main>
+  </body>
+</html>

@@ -24,6 +24,14 @@
 			"dest": "_render"
 		},
 		{
+			"src": "^/admin/post/new/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/admin/post/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
 			"src": "^/admin/?$",
 			"dest": "_render"
 		},
@@ -37,6 +45,10 @@
 		},
 		{
 			"src": "^/api/logout/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/save/?$",
 			"dest": "_render"
 		},
 		{

@@ -1,4 +1,5 @@
 import matter from "gray-matter";
+import { slugify } from "./text";
 
 export interface RepoPost {
   slug: string;
@@ -10,22 +11,37 @@ export interface RepoPost {
   tags: string[];
 }
 
-/**
- * How the server reaches the content files. The production impl talks to the
- * GitHub API; tests pass a fake so the parse/filter logic runs without network.
- */
-export interface Transport {
-  listFiles(): Promise<string[]>; // slugs (filenames without .md)
-  readFile(slug: string): Promise<string>; // raw markdown
+/** What the editor submits. */
+export interface PostInput {
+  slug: string; // desired slug (may be empty; derived from title on create)
+  title: string;
+  status: "published" | "draft";
+  date: string;
+  summary: string;
+  category: string;
+  tags: string[];
+  body: string;
 }
 
-/** Parse every Post from a transport into a plain RepoPost[]. */
+/**
+ * How the server reaches the content files. Production talks to the GitHub API;
+ * tests pass a fake so parse/save/delete logic runs without network.
+ */
+export interface Transport {
+  listFiles(): Promise<string[]>;
+  readFile(slug: string): Promise<string>;
+  stat(slug: string): Promise<{ exists: boolean; sha?: string }>;
+  writeFile(slug: string, content: string, sha?: string): Promise<void>;
+  deleteFile(slug: string, sha: string): Promise<void>;
+}
+
+// --- read ---
+
 export async function readPosts(transport: Transport): Promise<RepoPost[]> {
   const slugs = await transport.listFiles();
   const posts: RepoPost[] = [];
   for (const slug of slugs) {
-    const raw = await transport.readFile(slug);
-    const { data } = matter(raw);
+    const { data } = matter(await transport.readFile(slug));
     posts.push({
       slug,
       title: String(data.title ?? slug),
@@ -39,16 +55,67 @@ export async function readPosts(transport: Transport): Promise<RepoPost[]> {
   return posts;
 }
 
-/** Only the Draft Posts (Model A: drafts are never in the public build). */
 export async function readDrafts(transport: Transport): Promise<RepoPost[]> {
   return (await readPosts(transport)).filter((post) => post.status === "draft");
 }
 
-// --- production transport: reads the repo via the GitHub API (token server-side) ---
+// --- write ---
+
+/** Serialize a Post to markdown with the agreed frontmatter. */
+export function serializePost(input: PostInput): string {
+  return matter.stringify(`${input.body.trim()}\n`, {
+    title: input.title,
+    status: input.status,
+    date: input.date,
+    summary: input.summary,
+    category: input.category,
+    tags: input.tags,
+  });
+}
+
+/** Find a slug that does not collide with an existing Post. */
+export async function uniqueSlug(desired: string, transport: Transport): Promise<string> {
+  const base = slugify(desired) || "post";
+  let candidate = base;
+  let suffix = 2;
+  while ((await transport.stat(candidate)).exists) candidate = `${base}-${suffix++}`;
+  return candidate;
+}
+
+export interface SaveResult {
+  slug: string;
+  created: boolean;
+}
+
+/**
+ * Save a Post. With no existingSlug it creates (deriving a collision-free slug);
+ * with an existingSlug it updates that Post in place (slug is immutable on edit).
+ */
+export async function savePost(
+  input: PostInput,
+  transport: Transport,
+  existingSlug?: string,
+): Promise<SaveResult> {
+  const slug = existingSlug ?? (await uniqueSlug(input.slug || input.title, transport));
+  const content = serializePost({ ...input, slug });
+  const stat = await transport.stat(slug);
+  await transport.writeFile(slug, content, stat.sha);
+  return { slug, created: !stat.exists };
+}
+
+/** Delete a Post. Idempotent: a no-op if it does not exist. */
+export async function deletePost(slug: string, transport: Transport): Promise<void> {
+  const stat = await transport.stat(slug);
+  if (stat.exists) await transport.deleteFile(slug, stat.sha ?? "");
+}
+
+// --- production transport: GitHub API (token server-side) ---
 
 const REPO = process.env.GITHUB_REPO ?? "patoteGo/developer-portfolio";
 const BRANCH = process.env.GITHUB_BRANCH ?? "main";
 const CONTENT_PATH = "src/content/blog";
+const fileUrl = (slug: string) =>
+  `https://api.github.com/repos/${REPO}/contents/${CONTENT_PATH}/${slug}.md`;
 
 function authHeaders(): Record<string, string> {
   const token = process.env.GITHUB_TOKEN;
@@ -74,11 +141,41 @@ export class GitHubTransport implements Transport {
   }
 
   async readFile(slug: string): Promise<string> {
-    const res = await fetch(
-      `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${CONTENT_PATH}/${slug}.md`,
-      { headers: authHeaders() },
-    );
+    const res = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/${CONTENT_PATH}/${slug}.md`, {
+      headers: authHeaders(),
+    });
     if (!res.ok) throw new Error(`GitHub read file failed: ${res.status}`);
     return res.text();
+  }
+
+  async stat(slug: string): Promise<{ exists: boolean; sha?: string }> {
+    const res = await fetch(`${fileUrl(slug)}?ref=${BRANCH}`, { headers: authHeaders() });
+    if (res.status === 404) return { exists: false };
+    if (!res.ok) throw new Error(`GitHub stat failed: ${res.status}`);
+    const { sha } = (await res.json()) as { sha: string };
+    return { exists: true, sha };
+  }
+
+  async writeFile(slug: string, content: string, sha?: string): Promise<void> {
+    const res = await fetch(fileUrl(slug), {
+      method: "PUT",
+      headers: { ...authHeaders(), "content-type": "application/json" },
+      body: JSON.stringify({
+        message: `${sha ? "Update" : "Create"} post ${slug}`,
+        content: Buffer.from(content, "utf8").toString("base64"),
+        branch: BRANCH,
+        ...(sha ? { sha } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(`GitHub write file failed: ${res.status}`);
+  }
+
+  async deleteFile(slug: string, sha: string): Promise<void> {
+    const res = await fetch(fileUrl(slug), {
+      method: "DELETE",
+      headers: { ...authHeaders(), "content-type": "application/json" },
+      body: JSON.stringify({ message: `Delete post ${slug}`, branch: BRANCH, sha }),
+    });
+    if (!res.ok) throw new Error(`GitHub delete file failed: ${res.status}`);
   }
 }
