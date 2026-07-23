@@ -1,4 +1,4 @@
-import { U as defineMiddleware, j as sequence } from "./chunks/render_D7-78D3B.mjs";
+import { G as defineMiddleware, N as sequence } from "./chunks/render_Cxk6yF1U.mjs";
 import { n as authorize } from "./chunks/auth_BcI4ROUT.mjs";
 //#endregion
 //#region \0virtual:astro:middleware

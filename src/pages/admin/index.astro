@@ -1,8 +1,19 @@
 ---
 import "../../styles/global.css";
+import { GitHubTransport, readPosts, type RepoPost } from "../../lib/github";
 
-// On-demand (gated by middleware). Dashboard shell — posts land here in a later ticket.
+// On-demand (gated by middleware). Lists all Posts read straight from the repo.
 export const prerender = false;
+
+let posts: RepoPost[] = [];
+let loadError = "";
+try {
+  posts = await readPosts(new GitHubTransport());
+} catch (err) {
+  loadError = err instanceof Error ? err.message : String(err);
+}
+const drafts = posts.filter((post) => post.status === "draft");
+const published = posts.filter((post) => post.status === "published");
 ---
 
 <!doctype html>
@@ -22,12 +33,48 @@ export const prerender = false;
           <button type="submit" class="nav-contact">Log out</button>
         </form>
       </header>
+
       <section class="section">
         <div class="section-heading">
           <p>Dashboard</p>
           <p>Manage your Posts.</p>
         </div>
-        <p>No posts yet.</p>
+
+        {loadError ? (
+          <p role="alert">Could not load posts: {loadError}</p>
+        ) : (
+          <>
+            <h2>Drafts ({drafts.length})</h2>
+            {drafts.length === 0 ? (
+              <p>No drafts.</p>
+            ) : (
+              <ul class="post-list">
+                {drafts.map((post) => (
+                  <li class="post">
+                    <p class="post-meta">{post.date.slice(0, 10)} · {post.category}</p>
+                    <h3>{post.title}</h3>
+                    <p>{post.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <h2>Published ({published.length})</h2>
+            {published.length === 0 ? (
+              <p>No published posts.</p>
+            ) : (
+              <ul class="post-list">
+                {published.map((post) => (
+                  <li class="post">
+                    <p class="post-meta">{post.date.slice(0, 10)} · {post.category}</p>
+                    <h3>{post.title}</h3>
+                    <p>{post.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </section>
     </main>
   </body>
