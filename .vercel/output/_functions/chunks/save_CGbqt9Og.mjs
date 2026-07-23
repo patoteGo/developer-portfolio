@@ -1,5 +1,5 @@
 import { t as __exportAll } from "./chunk_CsiJmp90.mjs";
-import { a as savePost, n as deletePost, t as GitHubTransport } from "./github_B8JymuKO.mjs";
+import { a as savePost, n as deletePost, t as GitHubTransport } from "./github_BsBiDU-F.mjs";
 //#region src/pages/api/save.ts
 var save_exports = /* @__PURE__ */ __exportAll({
 	POST: () => POST,

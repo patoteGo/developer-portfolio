@@ -2,7 +2,7 @@ import { t as __exportAll } from "./chunk_CsiJmp90.mjs";
 import { A as createComponent, E as addAttribute, T as renderHead, b as Fragment, x as renderTemplate, y as renderComponent } from "./render_Cxk6yF1U.mjs";
 import "./compiler_DtxbkVYq.mjs";
 /* empty css                 */
-import { i as readPosts, t as GitHubTransport } from "./github_B8JymuKO.mjs";
+import { i as readPosts, t as GitHubTransport } from "./github_BsBiDU-F.mjs";
 //#region src/pages/admin/index.astro
 var admin_exports = /* @__PURE__ */ __exportAll({
 	default: () => $$Index,

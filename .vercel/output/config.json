@@ -52,6 +52,10 @@
 			"dest": "_render"
 		},
 		{
+			"src": "^/api/upload/?$",
+			"dest": "_render"
+		},
+		{
 			"src": "^/404/?$",
 			"dest": "_render"
 		},

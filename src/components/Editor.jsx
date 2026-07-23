@@ -5,6 +5,7 @@ import Link from "@tiptap/extension-link";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { Table, TableRow, TableCell, TableHeader } from "@tiptap/extension-table";
+import Image from "@tiptap/extension-image";
 import { Markdown } from "tiptap-markdown";
 
 // Admin-only Preact island. Constrained to markdown-representable nodes; on
@@ -29,6 +30,7 @@ export default function Editor({ body, target }) {
         TableRow,
         TableCell,
         TableHeader,
+        Image,
         Markdown,
       ],
       content: body,
@@ -62,6 +64,22 @@ export default function Editor({ body, target }) {
     if (url) editor.chain().focus().setLink({ href: url }).run();
   };
 
+  const onImage = async (event) => {
+    const editor = editorRef.current;
+    const file = event.target.files && event.target.files[0];
+    if (!editor || !file) return;
+    const data = new FormData();
+    data.append("file", file);
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: data });
+      const { url } = await res.json();
+      if (url) editor.chain().focus().setImage({ src: url }).run();
+    } catch {
+      /* ignore upload errors */
+    }
+    event.target.value = "";
+  };
+
   return (
     <div class="editor">
       <div class="toolbar" role="toolbar">
@@ -75,6 +93,10 @@ export default function Editor({ body, target }) {
         <button type="button" onClick={run((e) => e.chain().toggleBlockquote().run())} title="Quote">❝</button>
         <button type="button" onClick={run((e) => e.chain().toggleCode().run())} title="Inline code">{"</>"}</button>
         <button type="button" onClick={link} title="Link">🔗</button>
+        <label class="img-btn" title="Insert image">
+          🖼
+          <input type="file" accept="image/*" hidden onChange={onImage} />
+        </label>
       </div>
       <div ref={mountRef} class="editor-content" />
     </div>

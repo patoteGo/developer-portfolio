@@ -32,6 +32,7 @@ export interface Transport {
   readFile(slug: string): Promise<string>;
   stat(slug: string): Promise<{ exists: boolean; sha?: string }>;
   writeFile(slug: string, content: string, sha?: string): Promise<void>;
+  writeAsset(filename: string, contentBase64: string): Promise<void>;
   deleteFile(slug: string, sha: string): Promise<void>;
 }
 
@@ -109,13 +110,46 @@ export async function deletePost(slug: string, transport: Transport): Promise<vo
   if (stat.exists) await transport.deleteFile(slug, stat.sha ?? "");
 }
 
+// --- images: stored in the repo's public assets, served at /images/posts/... ---
+
+/** A safe, unique filename for an uploaded image (timestamp-prefixed). */
+export function assetFilename(originalName: string): string {
+  const safe = originalName
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const ext = safe.match(/\.([a-z0-9]+)$/)?.[1] ?? "bin";
+  const base = safe.replace(/\.[a-z0-9]+$/, "") || "image";
+  return `${Date.now()}-${base}.${ext}`;
+}
+
+export const ASSET_URL_PREFIX = "/images/posts";
+
+export function assetUrl(filename: string): string {
+  return `${ASSET_URL_PREFIX}/${filename}`;
+}
+
+/** Commit an image to the repo and return its public URL. */
+export async function uploadImage(
+  originalName: string,
+  contentBase64: string,
+  transport: Transport,
+): Promise<{ filename: string; url: string }> {
+  const filename = assetFilename(originalName);
+  await transport.writeAsset(filename, contentBase64);
+  return { filename, url: assetUrl(filename) };
+}
+
 // --- production transport: GitHub API (token server-side) ---
 
 const REPO = process.env.GITHUB_REPO ?? "patoteGo/developer-portfolio";
 const BRANCH = process.env.GITHUB_BRANCH ?? "main";
 const CONTENT_PATH = "src/content/blog";
+const ASSET_PATH = "public/images/posts";
 const fileUrl = (slug: string) =>
   `https://api.github.com/repos/${REPO}/contents/${CONTENT_PATH}/${slug}.md`;
+const assetFileUrl = (filename: string) =>
+  `https://api.github.com/repos/${REPO}/contents/${ASSET_PATH}/${filename}`;
 
 function authHeaders(): Record<string, string> {
   const token = process.env.GITHUB_TOKEN;
@@ -168,6 +202,19 @@ export class GitHubTransport implements Transport {
       }),
     });
     if (!res.ok) throw new Error(`GitHub write file failed: ${res.status}`);
+  }
+
+  async writeAsset(filename: string, contentBase64: string): Promise<void> {
+    const res = await fetch(assetFileUrl(filename), {
+      method: "PUT",
+      headers: { ...authHeaders(), "content-type": "application/json" },
+      body: JSON.stringify({
+        message: `Upload image ${filename}`,
+        content: contentBase64,
+        branch: BRANCH,
+      }),
+    });
+    if (!res.ok) throw new Error(`GitHub write asset failed: ${res.status}`);
   }
 
   async deleteFile(slug: string, sha: string): Promise<void> {

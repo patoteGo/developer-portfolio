@@ -2,7 +2,7 @@ import { t as __exportAll } from "./chunk_CsiJmp90.mjs";
 import { A as createComponent, T as renderHead, k as createAstro, x as renderTemplate, y as renderComponent } from "./render_Cxk6yF1U.mjs";
 import "./compiler_DtxbkVYq.mjs";
 /* empty css                 */
-import { t as GitHubTransport } from "./github_B8JymuKO.mjs";
+import { t as GitHubTransport } from "./github_BsBiDU-F.mjs";
 import { t as $$PostEditor } from "./PostEditor_LWgC5WO7.mjs";
 import matter from "gray-matter";
 //#region src/pages/admin/post/[slug].astro

@@ -80,7 +80,7 @@ var cssFitValues = [
 ];
 async function getConfiguredImageService() {
 	if (!globalThis?.astroAsset?.imageService) {
-		const { default: service } = await import("./sharp_T9tKG6w1.mjs").catch((e) => {
+		const { default: service } = await import("./sharp_Dth-qL57.mjs").catch((e) => {
 			const error = new AstroError(InvalidImageService);
 			error.cause = e;
 			throw error;

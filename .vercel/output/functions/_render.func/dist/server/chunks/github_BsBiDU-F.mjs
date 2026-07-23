@@ -68,10 +68,32 @@ async function deletePost(slug, transport) {
 	const stat = await transport.stat(slug);
 	if (stat.exists) await transport.deleteFile(slug, stat.sha ?? "");
 }
+/** A safe, unique filename for an uploaded image (timestamp-prefixed). */
+function assetFilename(originalName) {
+	const safe = originalName.toLowerCase().replace(/[^a-z0-9.-]+/g, "-").replace(/^-+|-+$/g, "");
+	const ext = safe.match(/\.([a-z0-9]+)$/)?.[1] ?? "bin";
+	const base = safe.replace(/\.[a-z0-9]+$/, "") || "image";
+	return `${Date.now()}-${base}.${ext}`;
+}
+var ASSET_URL_PREFIX = "/images/posts";
+function assetUrl(filename) {
+	return `${ASSET_URL_PREFIX}/${filename}`;
+}
+/** Commit an image to the repo and return its public URL. */
+async function uploadImage(originalName, contentBase64, transport) {
+	const filename = assetFilename(originalName);
+	await transport.writeAsset(filename, contentBase64);
+	return {
+		filename,
+		url: assetUrl(filename)
+	};
+}
 var REPO = process.env.GITHUB_REPO ?? "patoteGo/developer-portfolio";
 var BRANCH = process.env.GITHUB_BRANCH ?? "main";
 var CONTENT_PATH = "src/content/blog";
+var ASSET_PATH = "public/images/posts";
 var fileUrl = (slug) => `https://api.github.com/repos/${REPO}/contents/${CONTENT_PATH}/${slug}.md`;
+var assetFileUrl = (filename) => `https://api.github.com/repos/${REPO}/contents/${ASSET_PATH}/${filename}`;
 function authHeaders() {
 	const token = process.env.GITHUB_TOKEN;
 	if (!token) throw new Error("GITHUB_TOKEN is not set");
@@ -118,6 +140,21 @@ var GitHubTransport = class {
 		});
 		if (!res.ok) throw new Error(`GitHub write file failed: ${res.status}`);
 	}
+	async writeAsset(filename, contentBase64) {
+		const res = await fetch(assetFileUrl(filename), {
+			method: "PUT",
+			headers: {
+				...authHeaders(),
+				"content-type": "application/json"
+			},
+			body: JSON.stringify({
+				message: `Upload image ${filename}`,
+				content: contentBase64,
+				branch: BRANCH
+			})
+		});
+		if (!res.ok) throw new Error(`GitHub write asset failed: ${res.status}`);
+	}
 	async deleteFile(slug, sha) {
 		const res = await fetch(fileUrl(slug), {
 			method: "DELETE",
@@ -135,4 +172,4 @@ var GitHubTransport = class {
 	}
 };
 //#endregion
-export { savePost as a, readPosts as i, deletePost as n, readDrafts as r, GitHubTransport as t };
+export { savePost as a, readPosts as i, deletePost as n, uploadImage as o, readDrafts as r, GitHubTransport as t };

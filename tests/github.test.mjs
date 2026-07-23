@@ -7,6 +7,7 @@ const {
   serializePost,
   savePost,
   deletePost,
+  uploadImage,
 } = await import("../src/lib/github.ts");
 
 // A fake transport returns canned markdown — no network, no token needed.
@@ -54,8 +55,10 @@ test("readDrafts returns only Drafts", async () => {
 // A writable in-memory transport for save/delete tests (no network, no token).
 function memoryTransport(initial = {}) {
   const store = { ...initial };
+  const assets = {};
   return {
     _store: store,
+    _assets: assets,
     async listFiles() {
       return Object.keys(store);
     },
@@ -69,6 +72,9 @@ function memoryTransport(initial = {}) {
     },
     async writeFile(slug, content) {
       store[slug] = content;
+    },
+    async writeAsset(filename, contentBase64) {
+      assets[filename] = contentBase64;
     },
     async deleteFile(slug) {
       delete store[slug];
@@ -155,4 +161,12 @@ test("deletePost removes a Post and is idempotent", async () => {
   await deletePost("gone", t);
   assert.equal("gone" in t._store, false);
   await deletePost("gone", t); // second call must not throw
+});
+
+test("uploadImage writes the asset under a safe unique name and returns its URL", async () => {
+  const t = memoryTransport();
+  const { url, filename } = await uploadImage("My Photo.PNG", "BASE64", t);
+  assert.match(filename, /^\d+-my-photo\.png$/);
+  assert.equal(t._assets[filename], "BASE64");
+  assert.equal(url, `/images/posts/${filename}`);
 });

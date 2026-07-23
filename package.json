@@ -18,6 +18,7 @@
     "@astrojs/preact": "^6.0.1",
     "@astrojs/vercel": "^11.0.3",
     "@tiptap/core": "^3.28.0",
+    "@tiptap/extension-image": "^3.28.0",
     "@tiptap/extension-link": "^3.28.0",
     "@tiptap/extension-table": "^3.28.0",
     "@tiptap/extension-table-cell": "^3.28.0",
