@@ -1,40 +1,32 @@
 ---
-import "../../styles/global.css";
+import AdminLayout from "../../layouts/AdminLayout.astro";
 
 // On-demand so it can read the ?error= query param. Middleware allows this path.
 export const prerender = false;
 
-// Public login page (authorize() allows "/admin/login").
 const error = Astro.url.searchParams.get("error") === "1";
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
-    <meta name="theme-color" content="#f2efe8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Log in — Patricio Gonzalez</title>
-  </head>
-  <body>
-    <main class="shell">
-      <section class="section">
-        <div class="section-heading">
-          <p>Admin</p>
-          <p>Log in to manage your Posts.</p>
-        </div>
-        {error && <p role="alert">Wrong password. Try again.</p>}
-        <form method="POST" action="/api/login">
-          <p>
-            <label>
-              Password
-              <input type="password" name="password" required autocomplete="current-password" />
-            </label>
-          </p>
-          <p><button type="submit">Log in</button></p>
-        </form>
-      </section>
-    </main>
-  </body>
-</html>
+<AdminLayout title="Log in — Admin — Patricio Gonzalez">
+  <header class="admin-header">
+    <span class="admin-brand">PG<span>.</span> admin</span>
+  </header>
+  <main class="admin-section">
+    <p class="admin-heading">Admin</p>
+    <p class="admin-sub">Log in to manage your Posts.</p>
+    {error && <p class="alert" role="alert">Wrong password. Try again.</p>}
+    <form method="POST" action="/api/login" class="form">
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          name="password"
+          required
+          autocomplete="current-password"
+        />
+      </div>
+      <button class="btn" type="submit">Log in</button>
+    </form>
+  </main>
+</AdminLayout>

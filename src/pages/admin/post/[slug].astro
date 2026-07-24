@@ -1,6 +1,6 @@
 ---
 import matter from "gray-matter";
-import "../../../styles/global.css";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
 import { GitHubTransport } from "../../../lib/github";
 import PostEditor from "../../../components/PostEditor.astro";
 
@@ -33,37 +33,27 @@ try {
 }
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>Edit {slug} — Admin — Patricio Gonzalez</title>
-  </head>
-  <body>
-    <main class="shell">
-      <header class="site-header">
-        <a class="text-link" href="/admin">← Dashboard</a>
-      </header>
-      <section class="section">
-        <div class="section-heading"><p>Edit post</p><p>{slug}</p></div>
-        {loadError ? (
-          <p role="alert">Could not load post: {loadError}</p>
-        ) : (
-          <PostEditor
-            existingSlug={slug}
-            slug={slug}
-            title={title}
-            status={status}
-            date={date}
-            summary={summary}
-            category={category}
-            tags={tags}
-            body={body}
-          />
-        )}
-      </section>
-    </main>
-  </body>
-</html>
+<AdminLayout title={`Edit ${slug} — Admin — Patricio Gonzalez`}>
+  <header class="admin-header">
+    <a class="text-link" href="/admin">← Dashboard</a>
+  </header>
+  <main class="admin-section">
+    <p class="admin-heading">Edit post</p>
+    <p class="admin-sub">{slug}</p>
+    {loadError ? (
+      <p class="alert" role="alert">Could not load post: {loadError}</p>
+    ) : (
+      <PostEditor
+        existingSlug={slug}
+        slug={slug}
+        title={title}
+        status={status}
+        date={date}
+        summary={summary}
+        category={category}
+        tags={tags}
+        body={body}
+      />
+    )}
+  </main>
+</AdminLayout>
