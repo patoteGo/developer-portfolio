@@ -1,5 +1,6 @@
 ---
 import Editor from "./Editor.jsx";
+import DatePicker from "./DatePicker.jsx";
 
 interface Props {
   slug?: string;
@@ -39,8 +40,9 @@ const today = date ?? new Date().toISOString().slice(0, 10);
 
   <div class="row">
     <div class="field">
-      <label for="date">Date</label>
-      <input id="date" type="date" name="date" value={today} />
+      <label>Date</label>
+      <input id="date" type="hidden" name="date" value={today} />
+      <DatePicker client:only="preact" inputId="date" value={today} />
     </div>
     <div class="field">
       <label for="status">Status</label>
@@ -69,6 +71,7 @@ const today = date ?? new Date().toISOString().slice(0, 10);
 
   <div class="field">
     <label for="body">Body</label>
+    <p class="hint">Obsidian-style: type <code>#</code> for a heading, <code>-</code> or <code>1.</code> for lists, <code>&gt;</code> for a quote, <code>**bold**</code>, <code>`code`</code>.</p>
     <Editor client:only="preact" body={body} target="body" />
     <textarea id="body" name="body" hidden>{body}</textarea>
   </div>
@@ -82,11 +85,57 @@ const today = date ?? new Date().toISOString().slice(0, 10);
 </form>
 
 <style is:inline>
-  .toolbar { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--rule); border-bottom: none; background: #fff; }
-  .toolbar button, .toolbar .img-btn { padding: 0.25rem 0.5rem; background: #fff; border: 1px solid var(--rule); cursor: pointer; font: inherit; }
+  .hint { margin: 0 0 8px; font-size: 12px; color: var(--muted); }
+  .hint code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; background: rgba(0,0,0,0.05); padding: 1px 4px; border-radius: 3px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.5rem; border: 1px solid var(--rule); border-bottom: none; background: #fff; border-radius: 4px 4px 0 0; }
+  .toolbar button, .toolbar .img-btn { padding: 0.25rem 0.55rem; background: #fff; border: 1px solid var(--rule); cursor: pointer; font: inherit; border-radius: 3px; }
+  .toolbar button:hover, .toolbar .img-btn:hover { border-color: var(--ink); }
   .toolbar .img-btn { display: inline-flex; align-items: center; }
-  .editor-content { border: 1px solid var(--rule); padding: 1rem; min-height: 20rem; background: #fff; }
-  .editor-content .ProseMirror { min-height: 18rem; outline: none; }
-  .editor-content .ProseMirror table { border-collapse: collapse; }
-  .editor-content .ProseMirror td, .editor-content .ProseMirror th { border: 1px solid var(--rule); padding: 0.25rem 0.5rem; }
+
+  .editor-content { border: 1px solid var(--rule); padding: 1.25rem 1.5rem; min-height: 22rem; background: #fff; border-radius: 0 0 4px 4px; }
+  .editor-content .ProseMirror { min-height: 20rem; outline: none; font-size: 16px; line-height: 1.65; color: var(--ink); }
+  /* Obsidian-like live rendering of the markdown you type */
+  .editor-content .ProseMirror h1 { font-size: 2rem; line-height: 1.2; font-weight: 800; letter-spacing: -0.03em; margin: 1.4rem 0 0.6rem; }
+  .editor-content .ProseMirror h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.02em; margin: 1.2rem 0 0.5rem; }
+  .editor-content .ProseMirror h3 { font-size: 1.2rem; font-weight: 700; margin: 1rem 0 0.4rem; }
+  .editor-content .ProseMirror p { margin: 0 0 0.75rem; }
+  .editor-content .ProseMirror a { color: var(--orange); text-decoration: underline; }
+  .editor-content .ProseMirror ul, .editor-content .ProseMirror ol { margin: 0 0 0.75rem; padding-left: 1.5rem; }
+  .editor-content .ProseMirror ul { list-style: disc; }
+  .editor-content .ProseMirror ol { list-style: decimal; }
+  .editor-content .ProseMirror li { margin: 0.15rem 0; }
+  .editor-content .ProseMirror li > p { margin: 0; }
+  .editor-content .ProseMirror blockquote { margin: 0 0 0.75rem; padding: 0.25rem 0 0.25rem 1rem; border-left: 3px solid var(--orange); color: var(--muted); font-style: italic; }
+  .editor-content .ProseMirror hr { border: none; border-top: 1px solid var(--rule); margin: 1.25rem 0; }
+  .editor-content .ProseMirror code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 3px; }
+  .editor-content .ProseMirror pre { background: #1c1c1a; color: #f2efe8; border-radius: 6px; padding: 0.9rem 1rem; overflow-x: auto; margin: 0 0 0.9rem; }
+  .editor-content .ProseMirror pre code { background: none; padding: 0; color: inherit; }
+  .editor-content .ProseMirror img { max-width: 100%; height: auto; border-radius: 4px; }
+  .editor-content .ProseMirror ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+  .editor-content .ProseMirror ul[data-type="taskList"] li { display: flex; align-items: flex-start; gap: 0.5rem; }
+  .editor-content .ProseMirror ul[data-type="taskList"] li > label { flex: 0 0 auto; margin-top: 0.35rem; }
+  .editor-content .ProseMirror table { border-collapse: collapse; margin: 0 0 0.75rem; }
+  .editor-content .ProseMirror td, .editor-content .ProseMirror th { border: 1px solid var(--rule); padding: 0.3rem 0.55rem; }
+  .editor-content .ProseMirror th { background: rgba(0,0,0,0.04); font-weight: 700; }
+
+  /* Custom date picker */
+  .dp { position: relative; }
+  .dp-trigger { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 10px 12px; font: inherit; text-align: left; border: 1px solid var(--rule); background: #fff; border-radius: 4px; cursor: pointer; color: var(--ink); }
+  .dp-trigger:hover { border-color: var(--ink); }
+  .dp-ico { color: var(--muted); flex: 0 0 auto; }
+  .dp-label { flex: 1 1 auto; }
+  .dp-caret { color: var(--muted); font-size: 0.8em; }
+  .dp-pop { position: absolute; z-index: 50; top: calc(100% + 6px); left: 0; width: 19rem; background: #fff; border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,0.12); padding: 0.75rem; }
+  .dp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+  .dp-month { font-weight: 700; font-size: 0.95rem; }
+  .dp-nav { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--rule); background: #fff; border-radius: 4px; cursor: pointer; font: inherit; line-height: 1; }
+  .dp-nav:hover { border-color: var(--ink); }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .dp-week span { text-align: center; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 0.25rem 0; }
+  .dp-day { aspect-ratio: 1; display: grid; place-items: center; border: none; background: transparent; border-radius: 5px; cursor: pointer; font: inherit; font-size: 0.85rem; color: var(--ink); }
+  .dp-day:disabled { visibility: hidden; cursor: default; }
+  .dp-day:hover:not(:disabled) { background: rgba(0,0,0,0.06); }
+  .dp-day.is-today { font-weight: 800; }
+  .dp-day.is-sel { background: var(--ink); color: #fff; font-weight: 700; }
 </style>
