@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Editor as TiptapEditor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
@@ -31,9 +31,111 @@ async function uploadOne(file) {
 	}
 }
 
+// 16×16 monochrome glyphs (currentColor), GitHub-octicon-ish line art.
+const Icon = {
+	ul: (
+		<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+			<circle cx="2.5" cy="4" r="1.3" />
+			<circle cx="2.5" cy="8" r="1.3" />
+			<circle cx="2.5" cy="12" r="1.3" />
+			<rect x="6" y="3.4" width="8" height="1.2" rx="0.6" />
+			<rect x="6" y="7.4" width="8" height="1.2" rx="0.6" />
+			<rect x="6" y="11.4" width="8" height="1.2" rx="0.6" />
+		</svg>
+	),
+	task: (
+		<svg
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			aria-hidden="true"
+		>
+			<rect x="1" y="2.4" width="4.6" height="4.6" rx="1.1" strokeWidth="1.3" />
+			<path
+				d="M2.2 4.6l1.3 1.3 2-2.4"
+				strokeWidth="1.5"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+			<rect
+				x="7.6"
+				y="3.7"
+				width="7.4"
+				height="1.2"
+				rx="0.6"
+				fill="currentColor"
+				stroke="none"
+			/>
+			<rect x="1" y="9" width="4.6" height="4.6" rx="1.1" strokeWidth="1.3" />
+			<rect
+				x="7.6"
+				y="10.3"
+				width="7.4"
+				height="1.2"
+				rx="0.6"
+				fill="currentColor"
+				stroke="none"
+			/>
+		</svg>
+	),
+	quote: (
+		<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+			<rect x="2" y="2.5" width="1.5" height="11" rx="0.75" />
+			<rect x="6" y="3.6" width="8" height="1.3" rx="0.65" />
+			<rect x="6" y="7.2" width="8" height="1.3" rx="0.65" />
+			<rect x="6" y="10.8" width="6" height="1.3" rx="0.65" />
+		</svg>
+	),
+	code: (
+		<svg
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.5"
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+		>
+			<path d="M6 4.5L2.5 8 6 11.5" />
+			<path d="M10 4.5L13.5 8 10 11.5" />
+		</svg>
+	),
+	link: (
+		<svg
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.4"
+			strokeLinecap="round"
+			aria-hidden="true"
+		>
+			<path d="M9.5 6.5a3 3 0 0 0 0 4.2l1.3 1.3a3 3 0 0 0 4.2-4.2l-1.3-1.3" />
+			<path d="M6.5 9.5a3 3 0 0 0 0-4.2L5.2 4a3 3 0 0 0-4.2 4.2l1.3 1.3" />
+			<path d="M6 10l4-4" />
+		</svg>
+	),
+	image: (
+		<svg
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="1.3"
+			strokeLinejoin="round"
+			aria-hidden="true"
+		>
+			<rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+			<circle cx="5.5" cy="6.2" r="1.2" fill="currentColor" stroke="none" />
+			<path d="M2 11.5l3.2-3.2 2.6 2.6 2.4-2.4 3.3 3.3" />
+		</svg>
+	),
+};
+
 export default function Editor({ body, target }) {
 	const mountRef = useRef(null);
 	const editorRef = useRef(null);
+	const [, setTick] = useState(0);
+	const forceRender = () => setTick((t) => t + 1);
+	const [mode, setMode] = useState("write");
 
 	useEffect(() => {
 		const mount = mountRef.current;
@@ -79,7 +181,7 @@ export default function Editor({ body, target }) {
 			],
 			content: body,
 			editorProps: {
-				handlePaste: (view, event) => insertFiles(event.clipboardData),
+				handlePaste: (_view, event) => insertFiles(event.clipboardData),
 				handleDrop: (view, event) => {
 					event.preventDefault();
 					const p = view.posAtCoords({
@@ -101,6 +203,7 @@ export default function Editor({ body, target }) {
 		};
 		sync();
 		editor.on("update", sync);
+		editor.on("transaction", forceRender);
 
 		return () => {
 			editor.destroy();
@@ -131,95 +234,167 @@ export default function Editor({ body, target }) {
 		event.target.value = "";
 	};
 
+	const ed = editorRef.current;
+	const a = (name, attrs) => (ed && ed.isActive(name, attrs) ? " active" : "");
+	// Render the WYSIWYG doc as static HTML for the Preview tab.
+	const previewHtml = mode === "preview" && ed ? ed.getHTML() : "";
+
 	return (
-		<div class="editor">
-			<div class="toolbar" role="toolbar">
+		<div class={"editor" + (mode === "preview" ? " is-preview" : "")}>
+			<div class="tabs" role="tablist" aria-label="Editor mode">
 				<button
 					type="button"
+					class={"tab" + (mode === "write" ? " active" : "")}
+					onClick={() => setMode("write")}
+					role="tab"
+					aria-selected={mode === "write"}
+				>
+					Write
+				</button>
+				<button
+					type="button"
+					class={"tab" + (mode === "preview" ? " active" : "")}
+					onClick={() => setMode("preview")}
+					role="tab"
+					aria-selected={mode === "preview"}
+				>
+					Preview
+				</button>
+			</div>
+			<div class="toolbar" role="toolbar" aria-label="Formatting">
+				<button
+					type="button"
+					class={"tb-btn" + a("bold")}
 					onClick={run((e) => e.chain().toggleBold().run())}
 					title="Bold"
+					aria-label="Bold"
 				>
-					<b>B</b>
+					<span class="glyph">B</span>
 				</button>
 				<button
 					type="button"
+					class={"tb-btn" + a("italic")}
 					onClick={run((e) => e.chain().toggleItalic().run())}
 					title="Italic"
+					aria-label="Italic"
 				>
-					<i>I</i>
+					<span class="glyph italic">I</span>
 				</button>
 				<button
 					type="button"
+					class={"tb-btn" + a("strike")}
 					onClick={run((e) => e.chain().toggleStrike().run())}
 					title="Strikethrough"
+					aria-label="Strikethrough"
 				>
-					<s>S</s>
+					<span class="glyph strike">S</span>
 				</button>
+
+				<span class="tb-sep" />
 				<button
 					type="button"
+					class={"tb-btn" + a("heading", { level: 1 })}
 					onClick={run((e) => e.chain().toggleHeading({ level: 1 }).run())}
 					title="Heading 1"
+					aria-label="Heading 1"
 				>
-					H1
+					<span class="glyph">H1</span>
 				</button>
 				<button
 					type="button"
+					class={"tb-btn" + a("heading", { level: 2 })}
 					onClick={run((e) => e.chain().toggleHeading({ level: 2 }).run())}
 					title="Heading 2"
+					aria-label="Heading 2"
 				>
-					H2
+					<span class="glyph">H2</span>
 				</button>
 				<button
 					type="button"
+					class={"tb-btn" + a("heading", { level: 3 })}
 					onClick={run((e) => e.chain().toggleHeading({ level: 3 }).run())}
 					title="Heading 3"
+					aria-label="Heading 3"
 				>
-					H3
+					<span class="glyph">H3</span>
 				</button>
+
+				<span class="tb-sep" />
 				<button
 					type="button"
+					class={"tb-btn" + a("bulletList")}
 					onClick={run((e) => e.chain().toggleBulletList().run())}
 					title="Bulleted list"
+					aria-label="Bulleted list"
 				>
-					•
+					{Icon.ul}
 				</button>
 				<button
 					type="button"
+					class={"tb-btn" + a("orderedList")}
 					onClick={run((e) => e.chain().toggleOrderedList().run())}
 					title="Numbered list"
+					aria-label="Numbered list"
 				>
-					1.
+					<span class="glyph">1.</span>
 				</button>
 				<button
 					type="button"
+					class={"tb-btn" + a("taskList")}
 					onClick={run((e) => e.chain().toggleTaskList().run())}
 					title="Task list"
+					aria-label="Task list"
 				>
-					☐
+					{Icon.task}
 				</button>
+
+				<span class="tb-sep" />
 				<button
 					type="button"
+					class={"tb-btn" + a("blockquote")}
 					onClick={run((e) => e.chain().toggleBlockquote().run())}
 					title="Quote"
+					aria-label="Quote"
 				>
-					❝
+					{Icon.quote}
 				</button>
 				<button
 					type="button"
+					class={"tb-btn" + a("code")}
 					onClick={run((e) => e.chain().toggleCode().run())}
 					title="Inline code"
+					aria-label="Inline code"
 				>
-					{"</>"}
+					{Icon.code}
 				</button>
-				<button type="button" onClick={link} title="Link">
-					🔗
+
+				<span class="tb-sep" />
+				<button
+					type="button"
+					class={"tb-btn" + a("link")}
+					onClick={link}
+					title="Link"
+					aria-label="Link"
+				>
+					{Icon.link}
 				</button>
-				<label class="img-btn" title="Insert image">
-					🖼
+				<label
+					class="tb-btn img-btn"
+					title="Add image (or paste / drag one in)"
+				>
+					{Icon.image}
 					<input type="file" accept="image/*" hidden onChange={onImage} />
 				</label>
 			</div>
-			<div ref={mountRef} class="editor-content" />
+			<div ref={mountRef} class="editor-content write" />
+			{mode === "preview" && (
+				<div class="editor-content preview">
+					<div
+						class="ProseMirror md-body"
+						dangerouslySetInnerHTML={{ __html: previewHtml }}
+					/>
+				</div>
+			)}
 		</div>
 	);
 }
