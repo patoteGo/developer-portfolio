@@ -16,6 +16,21 @@ import { Markdown } from "tiptap-markdown";
 // Admin-only Preact island. Constrained to markdown-representable nodes; on
 // every edit it serializes to markdown into the hidden textarea named `target`,
 // so the plain form POST to /api/save works with no client fetch.
+
+// Shared by the 🖼 button, paste, and drag-and-drop: POSTs the file to
+// /api/upload and returns the hosted URL (or null on failure).
+async function uploadOne(file) {
+	const data = new FormData();
+	data.append("file", file);
+	try {
+		const res = await fetch("/api/upload", { method: "POST", body: data });
+		const { url } = await res.json();
+		return url || null;
+	} catch {
+		return null;
+	}
+}
+
 export default function Editor({ body, target }) {
 	const mountRef = useRef(null);
 	const editorRef = useRef(null);
@@ -23,6 +38,30 @@ export default function Editor({ body, target }) {
 	useEffect(() => {
 		const mount = mountRef.current;
 		if (!mount) return;
+
+		// Upload any image files pasted or dropped in, then insert the <img>.
+		// Returning true suppresses the default, so a pasted screenshot no longer
+		// dumps its file path as plain text.
+		const insertFiles = (dt, pos) => {
+			const files = Array.from((dt && dt.files) || []).filter((f) =>
+				f.type.startsWith("image/"),
+			);
+			if (!files.length) return false;
+			(async () => {
+				let at = pos ?? editor.state.selection.from; // ponytail: naive offset, fine for the common single-image paste
+				for (const file of files) {
+					const url = await uploadOne(file);
+					if (!url) continue;
+					editor
+						.chain()
+						.focus()
+						.insertContentAt(at, { type: "image", attrs: { src: url } })
+						.run();
+					at += 1;
+				}
+			})();
+			return true;
+		};
 
 		const editor = new TiptapEditor({
 			element: mount,
@@ -39,6 +78,17 @@ export default function Editor({ body, target }) {
 				Markdown,
 			],
 			content: body,
+			editorProps: {
+				handlePaste: (view, event) => insertFiles(event.clipboardData),
+				handleDrop: (view, event) => {
+					event.preventDefault();
+					const p = view.posAtCoords({
+						left: event.clientX,
+						top: event.clientY,
+					});
+					return insertFiles(event.dataTransfer, p && p.pos);
+				},
+			},
 		});
 		editorRef.current = editor;
 
@@ -76,15 +126,8 @@ export default function Editor({ body, target }) {
 		const editor = editorRef.current;
 		const file = event.target.files && event.target.files[0];
 		if (!editor || !file) return;
-		const data = new FormData();
-		data.append("file", file);
-		try {
-			const res = await fetch("/api/upload", { method: "POST", body: data });
-			const { url } = await res.json();
-			if (url) editor.chain().focus().setImage({ src: url }).run();
-		} catch {
-			/* ignore upload errors */
-		}
+		const url = await uploadOne(file);
+		if (url) editor.chain().focus().setImage({ src: url }).run();
 		event.target.value = "";
 	};
 

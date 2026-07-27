@@ -71,7 +71,7 @@ const today = date ?? new Date().toISOString().slice(0, 10);
 
   <div class="field">
     <label for="body">Body</label>
-    <p class="hint">Obsidian-style: type <code>#</code> for a heading, <code>-</code> or <code>1.</code> for lists, <code>&gt;</code> for a quote, <code>**bold**</code>, <code>`code`</code>.</p>
+    <p class="hint">Obsidian-style: type <code># </code> (hash + space) for a heading, <code>-</code> or <code>1.</code> for lists, <code>&gt;</code> for a quote, <code>**bold**</code>, <code>`code`</code>. Paste or drag in an image to upload it.</p>
     <Editor client:only="preact" body={body} target="body" />
     <textarea id="body" name="body" hidden>{body}</textarea>
   </div>
