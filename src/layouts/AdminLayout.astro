@@ -1,11 +1,11 @@
 ---
 // Admin shell with self-contained is:inline styles — emitted verbatim into the
 // HTML, so the admin area is styled even though these are on-demand (SSR) routes.
-// WordPress-style: dark sidebar with nav + a topbar over a white content panel.
-// The sidebar is collapsible + edge-resizable; width and collapsed state persist
-// in localStorage (set before paint by the head script, so there is no FOUC).
+// The sidebar is an interactive Preact island (Sidebar.jsx) — it owns collapse +
+// resize state, persists to localStorage, and drives the page grid via --sb-w.
 // (Imports global.css too, for the base reset when it is available.)
 import "../styles/global.css";
+import Sidebar from "../components/Sidebar.jsx";
 
 interface Props {
   title: string;
@@ -18,11 +18,11 @@ interface Props {
 
 const { title, active = "", heading = "", sub = "", sidebar = true } = Astro.props;
 
-const NAV: Array<{ key: string; href: string; label: string; icon: string }> = [
-  { key: "dashboard", href: "/admin", label: "Dashboard", icon: "grid" },
-  { key: "posts", href: "/admin/posts", label: "Posts", icon: "post" },
-  { key: "categories", href: "/admin/categories", label: "Categories", icon: "folder" },
-  { key: "assets", href: "/admin/assets", label: "Media", icon: "image" },
+const NAV = [
+  { key: "dashboard", href: "/admin", label: "Dashboard", icon: "dashboard" },
+  { key: "posts", href: "/admin/posts", label: "Posts", icon: "posts" },
+  { key: "categories", href: "/admin/categories", label: "Categories", icon: "categories" },
+  { key: "assets", href: "/admin/assets", label: "Media", icon: "media" },
 ];
 ---
 
@@ -37,8 +37,8 @@ const NAV: Array<{ key: string; href: string; label: string; icon: string }> = [
     <style is:inline>
       :root {
         --paper: #f0f0f1; --ink: #1d2327; --muted: #646970; --rule: #dcdcde;
-        --orange: #ff4a16; --side: #1d2329; --side-2: #2c3338; --side-text: #c3c4c7;
-        --sb-w: 200px; /* JS may override before paint from localStorage */
+        --orange: #ff4a16; --side: #1c1f26; --side-2: #262a33; --side-text: #a7abb6;
+        --sb-w: 248px; /* the sidebar island overrides this on <html> from localStorage */
       }
       * { box-sizing: border-box; }
       body { margin: 0; background: var(--paper); color: var(--ink);
@@ -46,48 +46,57 @@ const NAV: Array<{ key: string; href: string; label: string; icon: string }> = [
         -webkit-font-smoothing: antialiased; font-size: 14px; }
       a { color: inherit; text-decoration: none; }
       h1, h2, h3 { margin: 0; }
+      button { font: inherit; }
 
-      /* ---- shell: sidebar + main (width is a CSS var so JS can resize it) ---- */
-      .wp { display: grid; grid-template-columns: var(--sb-w) 1fr; min-height: 100vh; transition: grid-template-columns .14s ease; }
+      /* ---- shell: sidebar + main; sidebar width is the --sb-w var ---- */
+      .wp { display: grid; grid-template-columns: var(--sb-w) 1fr; min-height: 100vh; transition: grid-template-columns .2s ease; }
       html.sb-dragging .wp { transition: none; } /* follow the cursor with no lag */
+      html.sb-dragging body { cursor: col-resize; user-select: none; }
+
+      /* ---- sidebar (rendered by Sidebar.jsx) ---- */
       .sidebar { position: relative; background: var(--side); color: var(--side-text); display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: hidden; }
+      .sb-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; }
+      .sb-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .sb-mark { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 8px; background: var(--orange); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 16px; box-shadow: 0 2px 6px rgba(255,74,22,0.35); }
+      .sb-word { font-weight: 700; font-size: 15px; color: #fff; letter-spacing: -0.01em; white-space: nowrap; }
+      .sb-toggle { margin-left: auto; width: 28px; height: 28px; flex: 0 0 auto; display: grid; place-items: center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 7px; color: var(--side-text); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+      .sb-toggle:hover { background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.18); }
+      .sb-toggle svg { width: 15px; height: 15px; transition: transform .2s ease; }
+      .sidebar.is-collapsed .sb-toggle svg { transform: rotate(180deg); }
+      .sidebar.is-collapsed .sb-head { flex-direction: column; gap: 12px; padding: 14px 0 10px; }
+      .sidebar.is-collapsed .sb-toggle { margin: 0; }
 
-      .sb-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 14px; border-bottom: 1px solid rgba(255,255,255,0.08); }
-      .sb-brand { font-weight: 800; letter-spacing: -0.04em; font-size: 18px; color: #fff; white-space: nowrap; }
-      .sb-brand em { color: var(--orange); font-style: normal; font-weight: 700; }
-      .sb-toggle { margin-left: auto; width: 24px; height: 24px; flex: 0 0 auto; display: grid; place-items: center; background: transparent; border: 1px solid rgba(255,255,255,0.15); border-radius: 4px; color: var(--side-text); cursor: pointer; }
-      .sb-toggle:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
-      .sb-toggle svg { width: 14px; height: 14px; transition: transform .14s; }
-      html.sb-collapsed .sb-toggle svg { transform: rotate(180deg); }
+      .sb-nav { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; padding: 4px 10px; }
+      .sb-section { margin: 10px 10px 2px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(255,255,255,0.32); font-weight: 700; }
+      .sb-item { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 8px; color: var(--side-text); font-weight: 500; font-size: 13.5px; white-space: nowrap; position: relative; transition: background .14s, color .14s; }
+      .sb-item svg { width: 18px; height: 18px; flex: 0 0 auto; opacity: 0.8; transition: opacity .14s, color .14s; }
+      .sb-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+      .sb-item:hover svg { opacity: 1; }
+      .sb-item.active { background: rgba(255,74,22,0.14); color: #fff; }
+      .sb-item.active svg { opacity: 1; color: var(--orange); }
+      .sb-item.active::before { content: ""; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--orange); }
+      .sidebar.is-collapsed .sb-item { justify-content: center; }
+      .sidebar.is-collapsed .sb-item.active::before { left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: 0 3px 3px 0; }
+      .sidebar.is-collapsed .sb-nav { padding: 4px 8px; }
 
-      .sb-nav { display: flex; flex-direction: column; align-items: stretch; padding: 6px 0; flex: 1 1 auto; }
-      .sb-item { display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 6px 14px; color: var(--side-text); font-weight: 600; border-left: 3px solid transparent; white-space: nowrap; overflow: hidden; }
-      .sb-item svg { width: 16px; height: 16px; flex: 0 0 auto; }
-      .sb-item:hover { background: var(--side-2); color: #fff; }
-      .sb-item.active { background: var(--side-2); color: #fff; border-left-color: var(--orange); }
+      .sb-foot { padding: 10px; border-top: 1px solid rgba(255,255,255,0.06); display: flex; flex-direction: column; gap: 8px; }
+      .sb-foot form { margin: 0; display: block; }
+      .sb-new { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: var(--orange); color: #fff; font-weight: 600; font-size: 13.5px; padding: 9px; border-radius: 8px; white-space: nowrap; transition: filter .15s; }
+      .sb-new:hover { filter: brightness(1.07); }
+      .sb-new:active { transform: translateY(1px); }
+      .sb-new svg { width: 16px; height: 16px; }
+      .sb-logout { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; background: transparent; color: var(--side-text); border: 1px solid rgba(255,255,255,0.1); padding: 8px; border-radius: 8px; cursor: pointer; font-weight: 500; font-size: 13.5px; transition: background .15s, color .15s; }
+      .sb-logout svg { width: 16px; height: 16px; }
+      .sb-logout:hover { background: rgba(255,255,255,0.06); color: #fff; }
 
-      .sb-foot { padding: 12px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px; }
-      .sb-new { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--orange); color: #fff; font-weight: 700; padding: 8px 10px; border-radius: 4px; white-space: nowrap; }
-      .sb-new:hover { filter: brightness(1.08); }
-      .sb-logout { display: flex; align-items: center; justify-content: center; gap: 7px; background: transparent; color: var(--side-text); border: 1px solid rgba(255,255,255,0.18); padding: 7px 10px; border-radius: 4px; cursor: pointer; font: inherit; font-weight: 600; }
-      .sb-logout svg { width: 15px; height: 15px; flex: 0 0 auto; }
-      .sb-logout:hover { color: #fff; border-color: rgba(255,255,255,0.4); }
-      .sb-logout form { margin: 0; }
+      .sb-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: col-resize; z-index: 5; transition: background .15s; }
+      .sb-resizer:hover, .sb-resizer.active { background: rgba(255,74,22,0.45); }
+      .sidebar.is-collapsed .sb-resizer { display: none; }
 
-      /* draggable resize edge */
-      .sb-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 5px; cursor: col-resize; z-index: 5; }
-      .sb-resizer:hover, .sb-resizer.active { background: rgba(255,255,255,0.14); }
-
-      /* collapsed rail: icons only */
-      html.sb-collapsed { --sb-w: 56px; }
-      html.sb-collapsed .sb-label { display: none; }
-      html.sb-collapsed .sb-brand { display: none; }
-      html.sb-collapsed .sb-head { justify-content: center; padding-right: 8px; }
-      html.sb-collapsed .sb-toggle { margin-left: 0; }
-      html.sb-collapsed .sb-item { justify-content: center; padding-left: 0; padding-right: 0; }
-      html.sb-collapsed .sb-new { padding-inline: 0; }
-      html.sb-collapsed .sb-logout { padding: 7px; }
-      html.sb-collapsed .sb-resizer { display: none; }
+      /* collapsed: hide text, keep icons */
+      .sidebar.is-collapsed .sb-word,
+      .sidebar.is-collapsed .sb-section,
+      .sidebar.is-collapsed .sb-label { display: none; }
 
       .main { display: flex; flex-direction: column; min-width: 0; }
       .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--rule); }
@@ -175,30 +184,27 @@ const NAV: Array<{ key: string; href: string; label: string; icon: string }> = [
       .bare .login-brand em { color: var(--orange); font-style: normal; }
 
       @media (max-width: 782px) {
-        .wp { grid-template-columns: 1fr !important; }
-        .sb-resizer { display: none; }
+        .wp { grid-template-columns: 1fr !important; transition: none; }
         .sidebar { position: relative; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
         .sb-head { width: 100%; }
-        .sb-brand { display: block !important; }
-        .sb-label { display: inline !important; }
-        .sb-item { justify-content: flex-start !important; padding-left: 14px !important; border-left: 0; border-bottom: 3px solid transparent; }
-        .sb-item.active { border-left: 0; border-bottom-color: var(--orange); }
         .sb-nav { flex-direction: row; flex-wrap: wrap; }
         .sb-foot { width: 100%; flex-direction: row; }
+        .sb-resizer { display: none; }
       }
     </style>
     <script is:inline>
-      // Apply persisted sidebar state BEFORE paint so there is no flash of the
-      // default width. Runs synchronously in <head>.
+      // Apply the persisted sidebar WIDTH before paint so the main column is
+      // positioned correctly before the Preact island hydrates (no FOUC).
+      // (Collapsed/expanded visual state is owned by the island once it mounts.)
       (function () {
         try {
           var root = document.documentElement;
           var collapsed = localStorage.getItem("pg.admin.sbCollapsed") === "1";
           if (collapsed) {
-            root.classList.add("sb-collapsed"); // sets --sb-w: 56px via CSS
+            root.style.setProperty("--sb-w", "64px");
           } else {
             var w = parseInt(localStorage.getItem("pg.admin.sbWidth"), 10);
-            if (w && w >= 180) root.style.setProperty("--sb-w", w + "px");
+            if (w && w >= 200) root.style.setProperty("--sb-w", w + "px");
           }
         } catch (e) {}
       })();
@@ -207,59 +213,7 @@ const NAV: Array<{ key: string; href: string; label: string; icon: string }> = [
   <body>
     {sidebar ? (
       <div class="wp">
-        <aside class="sidebar">
-          <div class="sb-head">
-            <span class="sb-brand">PG<em>.</em> admin</span>
-            <button class="sb-toggle" type="button" aria-label="Collapse sidebar" title="Collapse sidebar">
-              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg>
-            </button>
-          </div>
-          <nav class="sb-nav">
-            {NAV.map((item) => (
-              <a class={"sb-item" + (active === item.key ? " active" : "")} href={item.href} title={item.label}>
-                {item.icon === "grid" && (
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true">
-                    <rect x="1.5" y="1.5" width="5" height="5" rx="1" /><rect x="9.5" y="1.5" width="5" height="5" rx="1" />
-                    <rect x="1.5" y="9.5" width="5" height="5" rx="1" /><rect x="9.5" y="9.5" width="5" height="5" rx="1" />
-                  </svg>
-                )}
-                {item.icon === "post" && (
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3.2 1.5h5.1L13 6.2v8.3a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" />
-                    <path d="M8.3 1.6v4.2h4.2" />
-                  </svg>
-                )}
-                {item.icon === "folder" && (
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M1.5 4a.6.6 0 0 1 .6-.6h3.6l1.3 1.5h6.4a.6.6 0 0 1 .6.6v7a.6.6 0 0 1-.6.6H2.1a.6.6 0 0 1-.6-.6V4z" />
-                  </svg>
-                )}
-                {item.icon === "image" && (
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">
-                    <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-                    <circle cx="5.5" cy="6.2" r="1.2" fill="currentColor" stroke="none" />
-                    <path d="M2 11.5l3.2-3.2 2.6 2.6 2.4-2.4 3.3 3.3" />
-                  </svg>
-                )}
-                <span class="sb-label">{item.label}</span>
-              </a>
-            ))}
-          </nav>
-          <div class="sb-foot">
-            <a class="sb-new" href="/admin/post/new" title="New post">
-              <span aria-hidden="true">+</span><span class="sb-label">New post</span>
-            </a>
-            <form method="POST" action="/api/logout">
-              <button class="sb-logout" type="submit" title="Log out">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9 3H3.6a.6.6 0 0 0-.6.6v8.8a.6.6 0 0 0 .6.6H9" /><path d="M11.5 5.5 14 8l-2.5 2.5" /><path d="M14 8H6.5" />
-                </svg>
-                <span class="sb-label">Log out</span>
-              </button>
-            </form>
-          </div>
-          <div class="sb-resizer" id="sb-resizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
-        </aside>
+        <Sidebar client:only="preact" active={active} nav={NAV} />
         <div class="main">
           <header class="topbar">
             <div class="crumb">
@@ -280,70 +234,5 @@ const NAV: Array<{ key: string; href: string; label: string; icon: string }> = [
         <slot />
       </div>
     )}
-    <script is:inline>
-      // Sidebar collapse + draggable resize, persisted to localStorage.
-      (function () {
-        var root = document.documentElement;
-        var KEY_W = "pg.admin.sbWidth", KEY_C = "pg.admin.sbCollapsed";
-        var MIN = 180, MAX = 460, DEFAULT = 200;
-        var toggle = document.querySelector(".sb-toggle");
-        var handle = document.querySelector(".sb-resizer");
-        var sidebar = document.querySelector(".sidebar");
-        if (!sidebar) return;
-
-        function collapsed() { return root.classList.contains("sb-collapsed"); }
-        function width() { return parseInt(root.style.getPropertyValue("--sb-w"), 10) || DEFAULT; }
-        function setWidth(px) { root.style.setProperty("--sb-w", px + "px"); }
-        function setCollapsed(yes) {
-          if (yes) {
-            root.classList.add("sb-collapsed"); // CSS pins --sb-w to the rail width
-          } else {
-            root.classList.remove("sb-collapsed");
-            var w = parseInt(localStorage.getItem(KEY_W), 10);
-            setWidth(w && w >= MIN ? w : DEFAULT);
-          }
-          try { localStorage.setItem(KEY_C, yes ? "1" : "0"); } catch (e) {}
-        }
-
-        if (toggle) toggle.addEventListener("click", function () { setCollapsed(!collapsed()); });
-
-        if (handle) {
-          var dragging = false;
-          var onMove = function (clientX) {
-            var left = sidebar.getBoundingClientRect().left;
-            setWidth(Math.max(MIN, Math.min(MAX, clientX - left)));
-          };
-          handle.addEventListener("mousedown", function (e) {
-            if (collapsed()) return;
-            dragging = true; root.classList.add("sb-dragging"); handle.classList.add("active");
-            document.body.style.cursor = "col-resize"; document.body.style.userSelect = "none";
-            e.preventDefault();
-          });
-          window.addEventListener("mousemove", function (e) { if (dragging) onMove(e.clientX); });
-          window.addEventListener("mouseup", function () {
-            if (!dragging) return;
-            dragging = false; root.classList.remove("sb-dragging"); handle.classList.remove("active");
-            document.body.style.cursor = ""; document.body.style.userSelect = "";
-            try { if (width() >= MIN) localStorage.setItem(KEY_W, String(width())); } catch (e) {}
-          });
-          // keyboard: ←/→ nudges the width (keeps the handle usable without a mouse)
-          handle.addEventListener("keydown", function (e) {
-            if (collapsed()) return;
-            var next;
-            if (e.key === "ArrowLeft") next = Math.max(MIN, width() - 16);
-            else if (e.key === "ArrowRight") next = Math.min(MAX, width() + 16);
-            else return;
-            e.preventDefault(); setWidth(next);
-            try { localStorage.setItem(KEY_W, String(next)); } catch (e) {}
-          });
-          // double-click the edge snaps to default width
-          handle.addEventListener("dblclick", function () {
-            if (collapsed()) return;
-            setWidth(DEFAULT);
-            try { localStorage.setItem(KEY_W, String(DEFAULT)); } catch (e) {}
-          });
-        }
-      })();
-    </script>
   </body>
 </html>
