@@ -14,7 +14,8 @@ Using Bluff:
 ##Demo
 
 I'm a senior full stack engineer, i work on different industries like retail, messaging, AI elder software, ecommerce backoffices, postservice software like 8 years ago, i have done some mentorship and lead teams in some of my jobs, i have been working in howdy 4 years from now\
-\
+\\
+
 # ChatGPT
 
 Repeat 1
