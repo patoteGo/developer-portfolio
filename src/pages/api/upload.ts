@@ -14,7 +14,11 @@ export const POST: APIRoute = async ({ request }) => {
     });
   }
   const base64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-  const { url } = await uploadImage(file.name || "image", base64, new GitHubTransport());
+  const { url } = await uploadImage(
+    file.name || "image",
+    base64,
+    new GitHubTransport(),
+  );
   return new Response(JSON.stringify({ url }), {
     headers: { "content-type": "application/json" },
   });

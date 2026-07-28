@@ -33,27 +33,20 @@ try {
 }
 ---
 
-<AdminLayout title={`Edit ${slug} — Admin — Patricio Gonzalez`}>
-  <header class="admin-header">
-    <a class="text-link" href="/admin">← Dashboard</a>
-  </header>
-  <main class="admin-section">
-    <p class="admin-heading">Edit post</p>
-    <p class="admin-sub">{slug}</p>
-    {loadError ? (
-      <p class="alert" role="alert">Could not load post: {loadError}</p>
-    ) : (
-      <PostEditor
-        existingSlug={slug}
-        slug={slug}
-        title={title}
-        status={status}
-        date={date}
-        summary={summary}
-        category={category}
-        tags={tags}
-        body={body}
-      />
-    )}
-  </main>
+<AdminLayout title={`Edit ${slug} — Admin — Patricio Gonzalez`} active="posts" heading="Edit post" sub={slug}>
+  {loadError ? (
+    <p class="alert" role="alert">Could not load post: {loadError}</p>
+  ) : (
+    <PostEditor
+      existingSlug={slug}
+      slug={slug}
+      title={title}
+      status={status}
+      date={date}
+      summary={summary}
+      category={category}
+      tags={tags}
+      body={body}
+    />
+  )}
 </AdminLayout>

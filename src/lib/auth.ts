@@ -45,7 +45,8 @@ export type AuthDecision = "allow" | "redirect" | "unauthorized";
  */
 export function authorize(pathname: string, cookie?: string): AuthDecision {
   if (pathname === "/admin/login" || pathname === "/api/login") return "allow";
-  const isProtected = pathname.startsWith("/admin") || pathname.startsWith("/api");
+  const isProtected =
+    pathname.startsWith("/admin") || pathname.startsWith("/api");
   if (!isProtected) return "allow";
   if (cookie && verifySession(cookie)) return "allow";
   return pathname.startsWith("/api") ? "unauthorized" : "redirect";

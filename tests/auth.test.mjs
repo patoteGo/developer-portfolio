@@ -5,9 +5,8 @@ import test from "node:test";
 process.env.SESSION_SECRET = "test-secret";
 process.env.ADMIN_PASSWORD = "correct-horse-battery-staple";
 
-const { verifyPassword, createSession, verifySession, authorize } = await import(
-  "../src/lib/auth.ts"
-);
+const { verifyPassword, createSession, verifySession, authorize } =
+  await import("../src/lib/auth.ts");
 const login = await import("../src/pages/api/login.ts");
 
 test("verifyPassword accepts the right password and rejects wrong ones", () => {
@@ -59,7 +58,9 @@ const formRequest = (password) =>
   });
 
 test("POST /api/login sets a session cookie on success, bounces on failure", async () => {
-  const ok = await login.POST({ request: formRequest("correct-horse-battery-staple") });
+  const ok = await login.POST({
+    request: formRequest("correct-horse-battery-staple"),
+  });
   assert.equal(ok.status, 303);
   assert.equal(ok.headers.get("location"), "/admin");
   assert.match(ok.headers.get("set-cookie") ?? "", /^session=admin\./);

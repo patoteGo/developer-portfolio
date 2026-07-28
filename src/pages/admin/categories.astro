@@ -1,0 +1,51 @@
+---
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { GitHubTransport, listCategories, type CategoryCount } from "../../lib/github";
+
+// On-demand (gated by middleware). Categories are derived from posts; this page
+// lists each with its counts and lets the Admin rename one across every post.
+export const prerender = false;
+
+let cats: CategoryCount[] = [];
+let loadError = "";
+try {
+  cats = await listCategories(new GitHubTransport());
+} catch (err) {
+  loadError = err instanceof Error ? err.message : String(err);
+}
+---
+
+<AdminLayout title="Categories — Admin — Patricio Gonzalez" active="categories" heading="Categories" sub="A Post's single required bucket.">
+  <p class="note">
+    Categories are derived from your posts — there is no separate list to maintain. Renaming a
+    category below rewrites it on every post that uses it (one commit per post).
+  </p>
+
+  {loadError ? (
+    <p class="alert" role="alert">Could not load categories: {loadError}</p>
+  ) : cats.length === 0 ? (
+    <p class="empty">No categories yet — they appear once you write a post.</p>
+  ) : (
+    <table class="wp-table">
+      <thead>
+        <tr><th>Category</th><th>Posts</th><th>Published</th><th>Rename to…</th></tr>
+      </thead>
+      <tbody>
+        {cats.map((cat) => (
+          <tr>
+            <td><strong>{cat.name}</strong></td>
+            <td class="muted">{cat.count}</td>
+            <td class="muted">{cat.published}</td>
+            <td>
+              <form class="rename" method="POST" action="/api/category">
+                <input type="hidden" name="from" value={cat.name} />
+                <input type="text" name="to" placeholder={cat.name} required />
+                <button class="btn btn-sm" type="submit">Rename</button>
+              </form>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</AdminLayout>

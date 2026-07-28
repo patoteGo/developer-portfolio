@@ -7,26 +7,19 @@ export const prerender = false;
 const error = Astro.url.searchParams.get("error") === "1";
 ---
 
-<AdminLayout title="Log in — Admin — Patricio Gonzalez">
-  <header class="admin-header">
-    <span class="admin-brand">PG<span>.</span> admin</span>
-  </header>
-  <main class="admin-section">
-    <p class="admin-heading">Admin</p>
-    <p class="admin-sub">Log in to manage your Posts.</p>
-    {error && <p class="alert" role="alert">Wrong password. Try again.</p>}
-    <form method="POST" action="/api/login" class="form">
-      <div class="field">
-        <label for="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          name="password"
-          required
-          autocomplete="current-password"
-        />
-      </div>
-      <button class="btn" type="submit">Log in</button>
-    </form>
-  </main>
+<AdminLayout title="Log in — Admin — Patricio Gonzalez" sidebar={false}>
+  {error && <p class="alert" role="alert">Wrong password. Try again.</p>}
+  <form method="POST" action="/api/login" class="form">
+    <div class="field">
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        required
+        autocomplete="current-password"
+      />
+    </div>
+    <button class="btn" type="submit">Log in</button>
+  </form>
 </AdminLayout>

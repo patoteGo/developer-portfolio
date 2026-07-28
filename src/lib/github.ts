@@ -23,6 +23,13 @@ export interface PostInput {
   body: string;
 }
 
+export interface RepoAsset {
+  name: string;
+  sha: string;
+  size: number;
+  url: string;
+}
+
 /**
  * How the server reaches the content files. Production talks to the GitHub API;
  * tests pass a fake so parse/save/delete logic runs without network.
@@ -34,6 +41,8 @@ export interface Transport {
   writeFile(slug: string, content: string, sha?: string): Promise<void>;
   writeAsset(filename: string, contentBase64: string): Promise<void>;
   deleteFile(slug: string, sha: string): Promise<void>;
+  listAssets(): Promise<RepoAsset[]>;
+  deleteAsset(filename: string, sha: string): Promise<void>;
 }
 
 // --- read ---
@@ -47,7 +56,10 @@ export async function readPosts(transport: Transport): Promise<RepoPost[]> {
       slug,
       title: String(data.title ?? slug),
       status: data.status === "published" ? "published" : "draft",
-      date: data.date instanceof Date ? data.date.toISOString() : String(data.date ?? ""),
+      date:
+        data.date instanceof Date
+          ? data.date.toISOString()
+          : String(data.date ?? ""),
       summary: String(data.summary ?? ""),
       category: String(data.category ?? "Uncategorized"),
       tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
@@ -75,11 +87,15 @@ export function serializePost(input: PostInput): string {
 }
 
 /** Find a slug that does not collide with an existing Post. */
-export async function uniqueSlug(desired: string, transport: Transport): Promise<string> {
+export async function uniqueSlug(
+  desired: string,
+  transport: Transport,
+): Promise<string> {
   const base = slugify(desired) || "post";
   let candidate = base;
   let suffix = 2;
-  while ((await transport.stat(candidate)).exists) candidate = `${base}-${suffix++}`;
+  while ((await transport.stat(candidate)).exists)
+    candidate = `${base}-${suffix++}`;
   return candidate;
 }
 
@@ -97,7 +113,8 @@ export async function savePost(
   transport: Transport,
   existingSlug?: string,
 ): Promise<SaveResult> {
-  const slug = existingSlug ?? (await uniqueSlug(input.slug || input.title, transport));
+  const slug =
+    existingSlug ?? (await uniqueSlug(input.slug || input.title, transport));
   const content = serializePost({ ...input, slug });
   const stat = await transport.stat(slug);
   await transport.writeFile(slug, content, stat.sha);
@@ -105,7 +122,10 @@ export async function savePost(
 }
 
 /** Delete a Post. Idempotent: a no-op if it does not exist. */
-export async function deletePost(slug: string, transport: Transport): Promise<void> {
+export async function deletePost(
+  slug: string,
+  transport: Transport,
+): Promise<void> {
   const stat = await transport.stat(slug);
   if (stat.exists) await transport.deleteFile(slug, stat.sha ?? "");
 }
@@ -138,6 +158,57 @@ export async function uploadImage(
   const filename = assetFilename(originalName);
   await transport.writeAsset(filename, contentBase64);
   return { filename, url: assetUrl(filename) };
+}
+
+// --- categories: derived from posts (a Post's single required bucket) ---
+
+export interface CategoryCount {
+  name: string;
+  count: number;
+  published: number;
+}
+
+/** Every Category in use, with how many Posts (and how many Published) use it. */
+export async function listCategories(
+  transport: Transport,
+): Promise<CategoryCount[]> {
+  const posts = await readPosts(transport);
+  const map = new Map<string, CategoryCount>();
+  for (const post of posts) {
+    const name = post.category || "Uncategorized";
+    const entry = map.get(name) ?? { name, count: 0, published: 0 };
+    entry.count++;
+    if (post.status === "published") entry.published++;
+    map.set(name, entry);
+  }
+  return [...map.values()].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+  );
+}
+
+/** Rename a Category by rewriting it on every Post that uses it. Returns the count changed. */
+export async function renameCategory(
+  from: string,
+  to: string,
+  transport: Transport,
+): Promise<number> {
+  const posts = await readPosts(transport);
+  let changed = 0;
+  for (const post of posts) {
+    if (post.category !== from) continue;
+    const { data, content } = matter(await transport.readFile(post.slug));
+    // ponytail: normalize a parsed Date back to YYYY-MM-DD so the round-trip
+    // keeps the file's date literal instead of re-dumping it as full ISO.
+    const date =
+      data.date instanceof Date
+        ? data.date.toISOString().slice(0, 10)
+        : data.date;
+    const next = matter.stringify(content, { ...data, category: to, date });
+    const stat = await transport.stat(post.slug);
+    await transport.writeFile(post.slug, next, stat.sha);
+    changed++;
+  }
+  return changed;
 }
 
 // --- production transport: GitHub API (token server-side) ---
@@ -175,15 +246,20 @@ export class GitHubTransport implements Transport {
   }
 
   async readFile(slug: string): Promise<string> {
-    const res = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/${CONTENT_PATH}/${slug}.md`, {
-      headers: authHeaders(),
-    });
+    const res = await fetch(
+      `https://raw.githubusercontent.com/${REPO}/${BRANCH}/${CONTENT_PATH}/${slug}.md`,
+      {
+        headers: authHeaders(),
+      },
+    );
     if (!res.ok) throw new Error(`GitHub read file failed: ${res.status}`);
     return res.text();
   }
 
   async stat(slug: string): Promise<{ exists: boolean; sha?: string }> {
-    const res = await fetch(`${fileUrl(slug)}?ref=${BRANCH}`, { headers: authHeaders() });
+    const res = await fetch(`${fileUrl(slug)}?ref=${BRANCH}`, {
+      headers: authHeaders(),
+    });
     if (res.status === 404) return { exists: false };
     if (!res.ok) throw new Error(`GitHub stat failed: ${res.status}`);
     const { sha } = (await res.json()) as { sha: string };
@@ -221,8 +297,49 @@ export class GitHubTransport implements Transport {
     const res = await fetch(fileUrl(slug), {
       method: "DELETE",
       headers: { ...authHeaders(), "content-type": "application/json" },
-      body: JSON.stringify({ message: `Delete post ${slug}`, branch: BRANCH, sha }),
+      body: JSON.stringify({
+        message: `Delete post ${slug}`,
+        branch: BRANCH,
+        sha,
+      }),
     });
     if (!res.ok) throw new Error(`GitHub delete file failed: ${res.status}`);
+  }
+
+  async listAssets(): Promise<RepoAsset[]> {
+    const res = await fetch(
+      `https://api.github.com/repos/${REPO}/contents/${ASSET_PATH}?ref=${BRANCH}`,
+      { headers: authHeaders() },
+    );
+    if (res.status === 404) return []; // no media yet
+    if (!res.ok) throw new Error(`GitHub list assets failed: ${res.status}`);
+    const entries = (await res.json()) as Array<{
+      name: string;
+      type: string;
+      sha: string;
+      size: number;
+    }>;
+    return entries
+      .filter((entry) => entry.type === "file")
+      .map((entry) => ({
+        name: entry.name,
+        sha: entry.sha,
+        size: entry.size,
+        url: assetUrl(entry.name),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async deleteAsset(filename: string, sha: string): Promise<void> {
+    const res = await fetch(assetFileUrl(filename), {
+      method: "DELETE",
+      headers: { ...authHeaders(), "content-type": "application/json" },
+      body: JSON.stringify({
+        message: `Delete asset ${filename}`,
+        branch: BRANCH,
+        sha,
+      }),
+    });
+    if (!res.ok) throw new Error(`GitHub delete asset failed: ${res.status}`);
   }
 }

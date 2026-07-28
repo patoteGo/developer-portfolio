@@ -1,74 +1,70 @@
 ---
 import AdminLayout from "../../layouts/AdminLayout.astro";
-import { GitHubTransport, readPosts, type RepoPost } from "../../lib/github";
+import {
+  GitHubTransport,
+  listCategories,
+  readPosts,
+  type RepoPost,
+  type RepoAsset,
+} from "../../lib/github";
 
-// On-demand (gated by middleware). Lists all Posts read straight from the repo.
+// On-demand (gated by middleware). Overview of the whole site.
 export const prerender = false;
 
+const transport = new GitHubTransport();
 let posts: RepoPost[] = [];
+let assets: RepoAsset[] = [];
 let loadError = "";
 try {
-  posts = await readPosts(new GitHubTransport());
+  posts = await readPosts(transport);
+  assets = await transport.listAssets();
 } catch (err) {
   loadError = err instanceof Error ? err.message : String(err);
 }
-const drafts = posts.filter((post) => post.status === "draft");
-const published = posts.filter((post) => post.status === "published");
+const drafts = posts.filter((p) => p.status === "draft");
+const published = posts.filter((p) => p.status === "published");
+const cats = loadError ? [] : await listCategories(transport).catch(() => []);
+const recent = [...posts]
+  .sort((a, b) => (a.date < b.date ? 1 : -1))
+  .slice(0, 5);
 ---
 
-<AdminLayout title="Admin — Patricio Gonzalez">
-  <header class="admin-header">
-    <span class="admin-brand">PG<span>.</span> admin</span>
-    <nav class="admin-actions">
-      <a class="text-link" href="/admin/post/new">+ New post</a>
-      <form method="POST" action="/api/logout">
-        <button class="btn" type="submit">Log out</button>
-      </form>
-    </nav>
-  </header>
+<AdminLayout title="Dashboard — Admin — Patricio Gonzalez" active="dashboard" heading="Dashboard" sub="Site overview.">
+  {loadError ? (
+    <p class="alert" role="alert">Could not load content: {loadError}</p>
+  ) : (
+    <>
+      <div class="stats">
+        <a class="stat" href="/admin/posts"><span class="stat-num">{posts.length}</span><span class="stat-label">Posts</span></a>
+        <a class="stat" href="/admin/posts?status=published"><span class="stat-num">{published.length}</span><span class="stat-label">Published</span></a>
+        <a class="stat" href="/admin/posts?status=draft"><span class="stat-num">{drafts.length}</span><span class="stat-label">Drafts</span></a>
+        <a class="stat" href="/admin/categories"><span class="stat-num">{cats.length}</span><span class="stat-label">Categories</span></a>
+        <a class="stat" href="/admin/assets"><span class="stat-num">{assets.length}</span><span class="stat-label">Media</span></a>
+      </div>
 
-  <main class="admin-section">
-    <p class="admin-heading">Dashboard</p>
-    <p class="admin-sub">Manage your Posts.</p>
-
-    {loadError ? (
-      <p class="alert" role="alert">Could not load posts: {loadError}</p>
-    ) : (
-      <>
-        <p class="group-title">Drafts ({drafts.length})</p>
-        {drafts.length === 0 ? (
-          <p class="empty">No drafts.</p>
+      <div class="dash-recent">
+        <div class="dash-head">
+          <h2>Recent posts</h2>
+          <a class="text-link" href="/admin/posts">View all →</a>
+        </div>
+        {recent.length === 0 ? (
+          <p class="empty">No posts yet. <a class="text-link" href="/admin/post/new">Write your first post.</a></p>
         ) : (
-          <ul class="admin-list">
-            {drafts.map((post) => (
-              <li class="post-row">
-                <a href={`/admin/post/${post.slug}`}>
-                  <span class="meta">{post.date.slice(0, 10)} · {post.category}</span>
-                  <h3>{post.title}</h3>
-                </a>
-                <span class="badge badge-draft">Draft</span>
-              </li>
-            ))}
-          </ul>
+          <table class="wp-table">
+            <thead><tr><th>Title</th><th>Category</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              {recent.map((post) => (
+                <tr>
+                  <td class="title"><a href={`/admin/post/${post.slug}`}><strong>{post.title}</strong></a></td>
+                  <td class="muted">{post.category}</td>
+                  <td><span class={`badge ${post.status === "published" ? "badge-published" : "badge-draft"}`}>{post.status}</span></td>
+                  <td class="muted">{post.date.slice(0, 10)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-
-        <p class="group-title">Published ({published.length})</p>
-        {published.length === 0 ? (
-          <p class="empty">No published posts.</p>
-        ) : (
-          <ul class="admin-list">
-            {published.map((post) => (
-              <li class="post-row">
-                <a href={`/admin/post/${post.slug}`}>
-                  <span class="meta">{post.date.slice(0, 10)} · {post.category}</span>
-                  <h3>{post.title}</h3>
-                </a>
-                <span class="badge badge-published">Published</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </>
-    )}
-  </main>
+      </div>
+    </>
+  )}
 </AdminLayout>

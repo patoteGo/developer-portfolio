@@ -4,7 +4,11 @@ import test from "node:test";
 
 // With the Vercel adapter, Astro splits build output: dist/client/ (static) + dist/server/ (functions).
 const DIST = "dist/client";
-const exists = (path) => access(path).then(() => true, () => false);
+const exists = (path) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
 
 test("the blog listing shows Published posts and no Drafts", async () => {
   const html = await readFile(`${DIST}/blog/index.html`, "utf8");
@@ -30,7 +34,10 @@ test("raw HTML is sanitized out of rendered posts", async () => {
 });
 
 test("no Draft content leaks anywhere in the public build", async () => {
-  for (const path of [`${DIST}/blog/index.html`, `${DIST}/blog/hello-world/index.html`]) {
+  for (const path of [
+    `${DIST}/blog/index.html`,
+    `${DIST}/blog/hello-world/index.html`,
+  ]) {
     const html = await readFile(path, "utf8");
     assert.doesNotMatch(html, /Secret draft/);
     assert.doesNotMatch(html, /Draft content that must not/);
@@ -55,7 +62,10 @@ test("the homepage Writing teaser shows live Published posts, not placeholders",
 });
 
 test("Category and Tag filter pages exist and contain the matching post", async () => {
-  const byCategory = await readFile(`${DIST}/blog/category/notes/index.html`, "utf8");
+  const byCategory = await readFile(
+    `${DIST}/blog/category/notes/index.html`,
+    "utf8",
+  );
   assert.match(byCategory, /Hello world/);
   const byTag = await readFile(`${DIST}/blog/tag/intro/index.html`, "utf8");
   assert.match(byTag, /Hello world/);
