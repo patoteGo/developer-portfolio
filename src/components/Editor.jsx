@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { Editor as TiptapEditor } from "@tiptap/core";
+import { Editor as TiptapEditor, Extension, InputRule } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import TaskList from "@tiptap/extension-task-list";
@@ -30,6 +30,38 @@ async function uploadOne(file) {
 		return null;
 	}
 }
+
+// Convert `[text](url)` into a link as you type the closing paren — the one
+// markdown shortcut Tiptap's Link extension ships no input rule for.
+const MarkdownLink = Extension.create({
+	name: "markdownLink",
+	addInputRules() {
+		const editor = this.editor;
+		return [
+			new InputRule({
+				find: /(?<!!)\[([^\]]+)\]\(([^)\s]+)\)$/,
+				handler: ({ state, range, match }) => {
+					const text = match[1];
+					const href = match[2];
+					const link = editor.schema.marks.link;
+					const tr = state.tr
+						.delete(range.from, range.to)
+						.insertText(text, range.from);
+					if (link) {
+						tr.addMark(
+							range.from,
+							range.from + text.length,
+							link.create({ href }),
+						);
+						// Drop the link from the cursor's stored marks so text typed right
+						// after the link isn't absorbed into it.
+						tr.removeStoredMark(link);
+					}
+				},
+			}),
+		];
+	},
+});
 
 // 16×16 monochrome glyphs (currentColor), GitHub-octicon-ish line art.
 const Icon = {
@@ -136,6 +168,7 @@ export default function Editor({ body, target }) {
 	const [, setTick] = useState(0);
 	const forceRender = () => setTick((t) => t + 1);
 	const [mode, setMode] = useState("write");
+	const [src, setSrc] = useState("");
 
 	useEffect(() => {
 		const mount = mountRef.current;
@@ -178,6 +211,7 @@ export default function Editor({ body, target }) {
 				TableHeader,
 				Image,
 				Markdown,
+				MarkdownLink,
 			],
 			content: body,
 			editorProps: {
@@ -204,6 +238,7 @@ export default function Editor({ body, target }) {
 		sync();
 		editor.on("update", sync);
 		editor.on("transaction", forceRender);
+		forceRender(); // re-render so closures see the now-mounted editor (active states + Source)
 
 		return () => {
 			editor.destroy();
@@ -236,16 +271,33 @@ export default function Editor({ body, target }) {
 
 	const ed = editorRef.current;
 	const a = (name, attrs) => (ed && ed.isActive(name, attrs) ? " active" : "");
-	// Render the WYSIWYG doc as static HTML for the Preview tab.
-	const previewHtml = mode === "preview" && ed ? ed.getHTML() : "";
+
+	// Source mode shows the raw markdown; parsing it back into the editor on
+	// return keeps both views in sync (Obsidian Live ↔ Source).
+	const goSource = () => {
+		if (ed)
+			setSrc((ed.storage.markdown && ed.storage.markdown.getMarkdown()) || "");
+		setMode("source");
+	};
+	const goWrite = () => {
+		if (ed && mode === "source") ed.commands.setContent(src);
+		setMode("write");
+		setTimeout(() => ed && ed.commands.focus(), 0);
+	};
+	const onSourceInput = (event) => {
+		const value = event.target.value;
+		setSrc(value);
+		const ta = document.querySelector(`textarea[name="${target}"]`);
+		if (ta) ta.value = value;
+	};
 
 	return (
-		<div class={"editor" + (mode === "preview" ? " is-preview" : "")}>
+		<div class={"editor" + (mode === "source" ? " is-source" : "")}>
 			<div class="tabs" role="tablist" aria-label="Editor mode">
 				<button
 					type="button"
 					class={"tab" + (mode === "write" ? " active" : "")}
-					onClick={() => setMode("write")}
+					onClick={goWrite}
 					role="tab"
 					aria-selected={mode === "write"}
 				>
@@ -253,12 +305,12 @@ export default function Editor({ body, target }) {
 				</button>
 				<button
 					type="button"
-					class={"tab" + (mode === "preview" ? " active" : "")}
-					onClick={() => setMode("preview")}
+					class={"tab" + (mode === "source" ? " active" : "")}
+					onClick={goSource}
 					role="tab"
-					aria-selected={mode === "preview"}
+					aria-selected={mode === "source"}
 				>
-					Preview
+					Source
 				</button>
 			</div>
 			<div class="toolbar" role="toolbar" aria-label="Formatting">
@@ -387,13 +439,14 @@ export default function Editor({ body, target }) {
 				</label>
 			</div>
 			<div ref={mountRef} class="editor-content write" />
-			{mode === "preview" && (
-				<div class="editor-content preview">
-					<div
-						class="ProseMirror md-body"
-						dangerouslySetInnerHTML={{ __html: previewHtml }}
-					/>
-				</div>
+			{mode === "source" && (
+				<textarea
+					class="source"
+					value={src}
+					onInput={onSourceInput}
+					spellcheck={false}
+					aria-label="Markdown source"
+				/>
 			)}
 		</div>
 	);

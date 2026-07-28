@@ -97,7 +97,8 @@ const today = date ?? new Date().toISOString().slice(0, 10);
   .tab { border: none; background: transparent; padding: 8px 14px; font: inherit; font-size: 14px; color: #57606a; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: 6px 6px 0 0; }
   .tab:hover { color: #0969da; background: #f6f8fa; }
   .tab.active { color: #24292f; font-weight: 600; border-bottom-color: #fd8c73; }
-  .editor.is-preview .toolbar, .editor.is-preview .editor-content.write { display: none; }
+  .editor.is-source .toolbar, .editor.is-source .editor-content.write { display: none; }
+  .editor .source { display: block; width: 100%; min-height: 20rem; padding: 16px 20px; border: 0; outline: none; resize: vertical; background: #fff; color: #1f2328; font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; line-height: 1.6; border-radius: 0 0 6px 6px; }
 
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 6px 8px; background: #f6f8fa; border-bottom: 1px solid #d0d7de; }
   .toolbar .tb-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 6px; background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: #24292f; font: inherit; font-size: 13px; line-height: 1; transition: background .12s, border-color .12s, color .12s; }
